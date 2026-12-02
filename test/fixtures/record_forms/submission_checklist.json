@@ -1,0 +1,80 @@
+{
+    "submission_id": "a51307b0-59cc-4b38-a269-8f3785302c7d",
+    "kind": "checklist",
+    "number": null,
+    "title": "Handover \u2014 Lead 7f90",
+    "status": "draft",
+    "record_kind": "lead",
+    "record_id": "4394e91d-2e75-4290-94ae-a6eb5507f503",
+    "template": {
+        "template_id": "b2967908-0272-40d0-8841-5004aa4f62be",
+        "name": "Handover",
+        "status": "active"
+    },
+    "template_version": {
+        "template_version_id": "aa748a63-6dc6-43ce-ae20-b70b3b70b983",
+        "version_no": 1,
+        "schema_version": 1
+    },
+    "progress": {
+        "done": 1,
+        "total": 2
+    },
+    "row_version": 2,
+    "from_lead": false,
+    "can_update": true,
+    "can_continue_on_customer": false,
+    "continued_from": null,
+    "has_continuation": false,
+    "created_by": {
+        "user_id": "7fd4140e-e8af-4665-af4c-c6c6fa868648",
+        "name": "Admin User"
+    },
+    "submitted_by": null,
+    "submitted_at": null,
+    "reopened_by": null,
+    "reopened_at": null,
+    "created_at": "2026-12-02T09:21:06.504348Z",
+    "updated_at": "2026-12-02T09:21:06.529287Z",
+    "answers": {
+        "panels": {
+            "at": "2026-12-02T09:21:06.529157+00:00",
+            "by": "7fd4140e-e8af-4665-af4c-c6c6fa868648",
+            "note": "",
+            "checked": true
+        }
+    },
+    "schema": {
+        "sections": [
+            {
+                "items": [
+                    {
+                        "note": "none",
+                        "label": "Panels fixed",
+                        "field_id": "panels",
+                        "help_text": ""
+                    },
+                    {
+                        "note": "required",
+                        "label": "Inverter tested",
+                        "field_id": "inverter",
+                        "help_text": ""
+                    }
+                ],
+                "title": "Handover",
+                "section_id": "handover"
+            }
+        ]
+    },
+    "can_reopen": false,
+    "can_delete": true,
+    "record": {
+        "record_kind": "lead",
+        "record_id": "4394e91d-2e75-4290-94ae-a6eb5507f503",
+        "label": "Lead 7f90",
+        "reference": "LD-0001"
+    },
+    "users": {
+        "7fd4140e-e8af-4665-af4c-c6c6fa868648": "Admin User"
+    }
+}

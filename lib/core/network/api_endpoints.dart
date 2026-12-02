@@ -417,4 +417,12 @@ class ApiEndpoints {
   static const accTdsSummary = '$_acc/reports/tds-summary/';
   static String accProjectFinancials(String id) =>
       '$_acc/reports/project-financials/$id/';
+
+  // Forms & Checklists (rulebook §9.19) — filling only; design is web.
+  static const _rf = '/record-forms';
+  static const recordFormsAvailable = '$_rf/available/';
+  static const recordFormSubmissions = '$_rf/submissions/';
+  static String recordFormSubmission(String id) => '$_rf/submissions/$id/';
+  static String recordFormAction(String id, String action) =>
+      '$_rf/submissions/$id/$action/';
 }

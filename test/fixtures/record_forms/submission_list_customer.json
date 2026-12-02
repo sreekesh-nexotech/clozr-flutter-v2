@@ -1,0 +1,85 @@
+{
+    "count": 2,
+    "next": null,
+    "previous": null,
+    "results": [
+        {
+            "submission_id": "a51307b0-59cc-4b38-a269-8f3785302c7d",
+            "kind": "checklist",
+            "number": null,
+            "title": "Handover \u2014 Lead 7f90",
+            "status": "draft",
+            "record_kind": "lead",
+            "record_id": "4394e91d-2e75-4290-94ae-a6eb5507f503",
+            "template": {
+                "template_id": "b2967908-0272-40d0-8841-5004aa4f62be",
+                "name": "Handover",
+                "status": "active"
+            },
+            "template_version": {
+                "template_version_id": "aa748a63-6dc6-43ce-ae20-b70b3b70b983",
+                "version_no": 1,
+                "schema_version": 1
+            },
+            "progress": {
+                "done": 1,
+                "total": 2
+            },
+            "row_version": 2,
+            "from_lead": true,
+            "can_update": false,
+            "can_continue_on_customer": true,
+            "continued_from": null,
+            "has_continuation": false,
+            "created_by": {
+                "user_id": "7fd4140e-e8af-4665-af4c-c6c6fa868648",
+                "name": "Admin User"
+            },
+            "submitted_by": null,
+            "submitted_at": null,
+            "reopened_by": null,
+            "reopened_at": null,
+            "created_at": "2026-12-02T09:21:06.504348Z",
+            "updated_at": "2026-12-02T09:21:06.529287Z"
+        },
+        {
+            "submission_id": "2fca56ed-3f35-4fa1-add7-9c223ca4c052",
+            "kind": "form",
+            "number": null,
+            "title": "Survey \u2014 Lead 7f90",
+            "status": "draft",
+            "record_kind": "lead",
+            "record_id": "4394e91d-2e75-4290-94ae-a6eb5507f503",
+            "template": {
+                "template_id": "d197bb7f-b366-4996-9a7b-b5ecdd855df8",
+                "name": "Survey",
+                "status": "active"
+            },
+            "template_version": {
+                "template_version_id": "dcab1561-475b-4437-b92e-273d4e4bb165",
+                "version_no": 1,
+                "schema_version": 1
+            },
+            "progress": {
+                "done": 1,
+                "total": 3
+            },
+            "row_version": 1,
+            "from_lead": true,
+            "can_update": false,
+            "can_continue_on_customer": true,
+            "continued_from": null,
+            "has_continuation": false,
+            "created_by": {
+                "user_id": "7fd4140e-e8af-4665-af4c-c6c6fa868648",
+                "name": "Admin User"
+            },
+            "submitted_by": null,
+            "submitted_at": null,
+            "reopened_by": null,
+            "reopened_at": null,
+            "created_at": "2026-12-02T09:21:06.484839Z",
+            "updated_at": "2026-12-02T09:21:06.484845Z"
+        }
+    ]
+}

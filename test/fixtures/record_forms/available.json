@@ -1,0 +1,32 @@
+{
+    "count": 2,
+    "can_start": true,
+    "results": [
+        {
+            "template_id": "b2967908-0272-40d0-8841-5004aa4f62be",
+            "kind": "checklist",
+            "name": "Handover",
+            "description": "",
+            "applies_to": [],
+            "allow_multiple": false,
+            "template_version_id": "aa748a63-6dc6-43ce-ae20-b70b3b70b983",
+            "version_no": 1,
+            "schema_version": 1,
+            "already_started": null,
+            "can_start": true
+        },
+        {
+            "template_id": "d197bb7f-b366-4996-9a7b-b5ecdd855df8",
+            "kind": "form",
+            "name": "Survey",
+            "description": "",
+            "applies_to": [],
+            "allow_multiple": true,
+            "template_version_id": "dcab1561-475b-4437-b92e-273d4e4bb165",
+            "version_no": 1,
+            "schema_version": 1,
+            "already_started": null,
+            "can_start": true
+        }
+    ]
+}
