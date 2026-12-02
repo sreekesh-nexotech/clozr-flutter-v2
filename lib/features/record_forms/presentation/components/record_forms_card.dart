@@ -77,8 +77,10 @@ class RecordFormsCard extends ConsumerWidget {
       ));
     }
     if (sections.isEmpty && !loading) return const SizedBox.shrink();
+    // Owns the gap above it (like NotesThread's top margin), so a hidden card
+    // leaves no space behind and stacked cards stay 14 apart.
     return Padding(
-      padding: EdgeInsets.only(bottom: 14.h),
+      padding: EdgeInsets.only(top: 14.h),
       child: ClozrCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

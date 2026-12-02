@@ -576,13 +576,13 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                   _peopleCard(task),
                   SizedBox(height: 14.h),
                   _descFilesCard(task, lead),
-                  SizedBox(height: 14.h),
                   // §9.19.4 (D4): CRM tasks take checklists (and forms if a
                   // template allows); follow-ups have their own screen.
                   RecordFormsCard(
                     record: (kind: 'task', id: task.id),
                     kinds: const ['checklist', 'form'],
                   ),
+                  SizedBox(height: 14.h),
                   NotesThread(
                     author: ref.watch(noteAuthorProvider),
                     key: _notesKey,

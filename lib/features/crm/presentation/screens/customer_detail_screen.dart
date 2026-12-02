@@ -950,10 +950,10 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
                     onUpsell: () => _createUpsell(cust),
                     onRecordPayment: () => _recordPayment(cust),
                   ),
-                  SizedBox(height: 14.h),
                   // §9.19: the customer's forms plus its converted leads'
                   // (read-only, tagged "From lead").
                   RecordFormsCard(record: (kind: 'customer', id: cust.id)),
+                  SizedBox(height: 14.h),
                   CustomerNotesCard(customer: cust, threadKey: _notesKey),
                   SizedBox(height: 14.h),
                   // Webapp `CustomerAccountingPanel`: only while accounting is

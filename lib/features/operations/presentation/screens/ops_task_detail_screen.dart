@@ -254,7 +254,6 @@ class _OpsTaskDetailScreenState extends ConsumerState<OpsTaskDetailScreen> {
                     ],
                     SizedBox(height: 14.h),
                     _filesCard(task, locked),
-                    SizedBox(height: 14.h),
                     // §9.19: the §3.6.3a manager grant reads these but never
                     // fills (the server says so through can_update / can_start).
                     RecordFormsCard(

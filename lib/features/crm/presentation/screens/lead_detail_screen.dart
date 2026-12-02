@@ -1042,13 +1042,13 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
                   ..._dealSections(lead),
                   SizedBox(height: 14.h),
                   _activityCard(lead),
-                  SizedBox(height: 14.h),
                   // §9.19: a converted lead keeps its forms, read-only (the
                   // freeze, §7.4.3b); the server decides everything else.
                   RecordFormsCard(
                     record: (kind: 'lead', id: lead.id),
                     canFill: !_conversionOf(lead).isConverted,
                   ),
+                  SizedBox(height: 14.h),
                   NotesThread(
                     author: ref.watch(noteAuthorProvider),
                     key: _notesKey,

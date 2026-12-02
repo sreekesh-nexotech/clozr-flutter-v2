@@ -149,7 +149,6 @@ class SubtaskDetailScreen extends ConsumerWidget {
                     ),
                     SizedBox(height: 14.h),
                     _partOfRow(context, task.subject),
-                    SizedBox(height: 14.h),
                     RecordFormsCard(
                       record: (kind: 'project_task', id: s.id),
                       kinds: const ['checklist', 'form'],
