@@ -9,7 +9,12 @@ import '../../../../../core/widgets/app_text_field.dart';
 import '../../../../../core/widgets/primary_button.dart';
 import '../../../application/customer_detail_rules.dart';
 import '../../sheets/add_sheet_kit.dart'
-    show pickSheetDate, sheetDateLabel, sheetIsoDate;
+    show
+        pickSheetDate,
+        pickSheetTime,
+        sheetDateLabel,
+        sheetIsoDate,
+        sheetTimeLabel;
 
 /// Saves one patch. Null on success; otherwise the message to show under the
 /// field and whether it was a stale-record refusal (412) that offers Reload.
@@ -67,7 +72,11 @@ class _FieldEditorSheetState extends State<_FieldEditorSheet> {
 
   /// Text and date editors show the message in the field's own error slot;
   /// a stale refusal needs the Reload action beside it, so it gets the row.
-  bool get _errorInField => (_isText || f.kind == InfoEditKind.date) && !_stale;
+  bool get _errorInField =>
+      (_isText ||
+          f.kind == InfoEditKind.date ||
+          f.kind == InfoEditKind.datetime) &&
+      !_stale;
 
   @override
   void dispose() {
@@ -230,6 +239,59 @@ class _FieldEditorSheetState extends State<_FieldEditorSheet> {
               TextButton(
                   onPressed: () => setState(() => _value = ''),
                   child: const Text('Clear date')),
+          ],
+        );
+      case InfoEditKind.datetime:
+        // Date and time as two pickers, written back as `YYYY-MM-DDTHH:MM`
+        // (the lead detail's long-press editor, `field_value_sheet.dart`).
+        final current = DateTime.tryParse(_value);
+        final time = current != null && _value.contains('T')
+            ? TimeOfDay.fromDateTime(current)
+            : null;
+        void write(DateTime day, TimeOfDay? t) {
+          final at = t ?? const TimeOfDay(hour: 0, minute: 0);
+          setState(() => _value = '${sheetIsoDate(day)}T${sheetTimeLabel(at)}');
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppTextField(
+              label: f.label,
+              readOnly: true,
+              value: current == null ? '' : sheetDateLabel(current),
+              hint: 'Pick a date',
+              suffixIcon: PhosphorIconsRegular.calendarBlank,
+              errorText: _errorInField ? _error : null,
+              onTap: () async {
+                final d = await pickSheetDate(context, _value);
+                if (d != null && mounted) write(d, time);
+              },
+            ),
+            SizedBox(height: 12.h),
+            AppTextField(
+              label: 'Time',
+              readOnly: true,
+              value: time == null ? '' : sheetTimeLabel(time),
+              hint: current == null ? 'Pick a date first' : 'Pick a time',
+              suffixIcon: PhosphorIconsRegular.clock,
+              onTap: () async {
+                if (current == null) {
+                  final d = await pickSheetDate(context, _value);
+                  if (d == null || !mounted) return;
+                  write(d, time);
+                }
+                if (!mounted) return;
+                final t = await pickSheetTime(
+                    context, time == null ? '' : sheetTimeLabel(time));
+                final day = DateTime.tryParse(_value);
+                if (t != null && day != null && mounted) write(day, t);
+              },
+            ),
+            if (_value.isNotEmpty)
+              TextButton(
+                  onPressed: () => setState(() => _value = ''),
+                  child: const Text('Clear')),
           ],
         );
       case InfoEditKind.multiselect:

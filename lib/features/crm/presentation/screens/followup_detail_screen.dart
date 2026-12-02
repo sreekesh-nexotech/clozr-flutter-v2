@@ -1078,6 +1078,20 @@ class _FollowupDetailScreenState extends ConsumerState<FollowupDetailScreen> {
         final d = await pickSheetDate(context, '${current ?? ''}');
         if (d == null || !mounted) return;
         value = sheetIsoDate(d);
+      case 'datetime':
+        // Date, then time — not the free-text box, which asked for a typed
+        // ISO timestamp. Dismissing the time keeps the one already stored.
+        final at = current == null ? null : DateTime.tryParse('$current');
+        final d = await pickSheetDate(context, '${current ?? ''}');
+        if (d == null || !mounted) return;
+        final had = at != null && '$current'.contains('T')
+            ? TimeOfDay.fromDateTime(at)
+            : null;
+        final t = await pickSheetTime(
+            context, had == null ? '' : sheetTimeLabel(had));
+        if (!mounted) return;
+        final time = t ?? had ?? const TimeOfDay(hour: 0, minute: 0);
+        value = '${sheetIsoDate(d)}T${sheetTimeLabel(time)}';
       case 'boolean':
         final p = await showOptionPicker(
             context: context,

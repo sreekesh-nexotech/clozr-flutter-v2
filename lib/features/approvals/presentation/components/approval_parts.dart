@@ -183,6 +183,10 @@ class ApprovalCard extends StatelessWidget {
   }
 }
 
+/// Narrowest button slot (logical px, at 1× text) that fits an icon beside
+/// the longest banner label ("Escalate") without shrinking it.
+const double _bannerIconSlot = 92;
+
 /// The strip on a record page while a request waits on it. The record stays
 /// fully workable, so this only says what is held and offers what this viewer
 /// may do (the server's `can_*` flags) — webapp `ApprovalBanner`.
@@ -245,37 +249,93 @@ class ApprovalBanner extends ConsumerWidget {
         ]),
         if (p.canWithdraw || p.canEscalate || p.canDecide) ...[
           SizedBox(height: 10.h),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 10.w,
-            runSpacing: 8.h,
-            children: [
+          // Escalate / Reject / Approve always sit on one line: they share
+          // the row width equally. A label never breaks mid-word — it stays on
+          // one line and scales down if it must — and when a slot is too
+          // narrow for icon + word (a small phone, or a larger system font),
+          // the icons go first so the words stay readable.
+          LayoutBuilder(builder: (context, box) {
+            final count = (p.canWithdraw ? 1 : 0) +
+                (p.canEscalate ? 1 : 0) +
+                (p.canDecide ? 2 : 0);
+            final gap = 8.w;
+            final slot = count <= 1
+                ? box.maxWidth
+                : (box.maxWidth - gap * (count - 1)) / count;
+            final textScale = MediaQuery.textScalerOf(context).scale(1);
+            final showIcons = slot >= _bannerIconSlot * textScale;
+
+            final compactOutlined = OutlinedButton.styleFrom(
+              padding: EdgeInsets.symmetric(horizontal: 8.w),
+              visualDensity: VisualDensity.compact,
+            );
+            final compactFilled = FilledButton.styleFrom(
+              padding: EdgeInsets.symmetric(horizontal: 8.w),
+              visualDensity: VisualDensity.compact,
+            );
+            Widget label(String text) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(text, maxLines: 1, softWrap: false),
+                );
+            Widget outlined(String text, IconData icon, VoidCallback onTap) =>
+                showIcons
+                    ? OutlinedButton.icon(
+                        style: compactOutlined,
+                        onPressed: onTap,
+                        icon: Icon(icon, size: 14.sp),
+                        label: label(text),
+                      )
+                    : OutlinedButton(
+                        style: compactOutlined,
+                        onPressed: onTap,
+                        child: label(text),
+                      );
+
+            final actions = <Widget>[
               if (p.canWithdraw)
                 OutlinedButton(
+                  style: compactOutlined,
                   onPressed: () => withdrawApproval(ref,
                       approvalId: p.id, module: module, objectId: objectId),
-                  child: const Text('Withdraw'),
+                  child: label('Withdraw'),
                 ),
               if (p.canEscalate)
-                OutlinedButton.icon(
-                  onPressed: () => decide(ApprovalAction.escalate),
-                  icon: Icon(PhosphorIconsRegular.arrowUp, size: 14.sp),
-                  label: const Text('Escalate'),
-                ),
+                outlined('Escalate', PhosphorIconsRegular.arrowUp,
+                    () => decide(ApprovalAction.escalate)),
               if (p.canDecide) ...[
-                OutlinedButton.icon(
-                  onPressed: () => decide(ApprovalAction.reject),
-                  icon: Icon(PhosphorIconsRegular.x, size: 14.sp),
-                  label: const Text('Reject'),
-                ),
-                FilledButton.icon(
-                  onPressed: () => decide(ApprovalAction.approve),
-                  icon: Icon(PhosphorIconsRegular.check, size: 14.sp),
-                  label: const Text('Approve'),
-                ),
+                outlined('Reject', PhosphorIconsRegular.x,
+                    () => decide(ApprovalAction.reject)),
+                showIcons
+                    ? FilledButton.icon(
+                        style: compactFilled,
+                        onPressed: () => decide(ApprovalAction.approve),
+                        icon: Icon(PhosphorIconsRegular.check, size: 14.sp),
+                        label: label('Approve'),
+                      )
+                    : FilledButton(
+                        style: compactFilled,
+                        onPressed: () => decide(ApprovalAction.approve),
+                        child: label('Approve'),
+                      ),
               ],
-            ],
-          ),
+            ];
+            // A lone action (the requester's Withdraw) keeps its natural
+            // width, right-aligned as before.
+            if (actions.length == 1) {
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: actions,
+              );
+            }
+            return Row(
+              children: [
+                for (var i = 0; i < actions.length; i++) ...[
+                  if (i > 0) SizedBox(width: gap),
+                  Expanded(child: actions[i]),
+                ],
+              ],
+            );
+          }),
         ],
       ]),
     );

@@ -33,6 +33,18 @@ class AuthApiRepository implements AuthRepository {
       _remote.confirmLoginEnrolment(enrolmentToken: enrolmentToken, code: code);
 
   @override
+  Future<void> requestPasswordReset(String email) =>
+      _remote.requestPasswordReset(email);
+
+  @override
+  Future<void> confirmPasswordReset({
+    required String uid,
+    required String token,
+    required String password,
+  }) =>
+      _remote.confirmPasswordReset(uid: uid, token: token, password: password);
+
+  @override
   Future<void> logout(String refreshToken) async {
     try {
       await _remote.logout(refreshToken);

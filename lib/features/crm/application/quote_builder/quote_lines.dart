@@ -1,3 +1,4 @@
+import '../../domain/entities/product.dart';
 import 'package:intl/intl.dart';
 
 /// Pure line-item logic for the quote builder — a port of the webapp's
@@ -591,4 +592,19 @@ LineCharge effectiveCharge(QuoteFormItem it, List<PricedLine>? lines) =>
 String localIsoDate([DateTime? now]) {
   final d = now ?? DateTime.now();
   return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}
+
+/// The product picker's order: A–Z by name, case-insensitively, then by id —
+/// the web builder's (`GET /crm/products/options/` orders by `product_name`,
+/// `product_id`). The catalog list arrives newest-first, which scattered a
+/// package family across the list (an early "On-grid 3 kW Economy" sat 20
+/// rows away from the rest of the On-grid packages).
+List<Product> sortedForPicker(Iterable<Product> products) {
+  final out = [...products];
+  out.sort((a, b) {
+    final byName =
+        a.name.trim().toLowerCase().compareTo(b.name.trim().toLowerCase());
+    return byName != 0 ? byName : a.id.compareTo(b.id);
+  });
+  return out;
 }

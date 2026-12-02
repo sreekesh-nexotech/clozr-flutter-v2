@@ -1,9 +1,9 @@
 import 'tour.dart';
 
 /// Built-in draft tours for trying the runner before the real `mobile` tours
-/// are published from the superadmin editor. Only used when the build sets
-/// `--dart-define=ONBOARDING_SAMPLE_TOUR=true` AND the server has no mobile
-/// tours; progress for them stays on the phone (the server does not know
+/// are published from the superadmin editor. Included by default (turn off
+/// with `--dart-define=ONBOARDING_SAMPLE_TOUR=false`) and used only while the
+/// server has no mobile tours; progress for them stays on the phone (the server does not know
 /// these keys). Wording is the draft from the implementation plan.
 const sampleTours = <Tour>[
   Tour(

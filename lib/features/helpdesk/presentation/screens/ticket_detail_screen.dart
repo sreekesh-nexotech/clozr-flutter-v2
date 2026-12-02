@@ -293,6 +293,8 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   Widget _headerCard(Ticket t) {
     final channel = t.facts?.channelCode;
     final statusColor = _statusColor(t);
+    // Subject edits in place, like Lead / Task / Project (UI/UX audit #33).
+    final editable = !t.isLocked && _canUpdate;
     return ClozrCard(
       radius: 18,
       child: Column(
@@ -321,13 +323,32 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
                             weight: FontWeight.w700,
                             color: AppColors.textPlaceholder)),
                     SizedBox(height: 2.h),
-                    Text(t.subject,
-                        style: AppText.custom(
-                            size: 18,
-                            weight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                            letterSpacing: -0.3,
-                            height: 1.3)),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: editable ? () => _editSubject(t) : null,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(t.subject,
+                                style: AppText.custom(
+                                    size: 18,
+                                    weight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                    letterSpacing: -0.3,
+                                    height: 1.3)),
+                          ),
+                          if (editable) ...[
+                            SizedBox(width: 8.w),
+                            Padding(
+                              padding: EdgeInsets.only(top: 3.h),
+                              child: Icon(PhosphorIconsRegular.pencilSimple,
+                                  size: 15.sp, color: AppColors.blueBright),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                     SizedBox(height: 5.h),
                     Text(ticketHeaderSubline(t),
                         style: AppText.custom(
@@ -986,18 +1007,43 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   }
 
   Widget _descTab(Ticket t) {
+    // Description edits in place, like Lead / Task / Project (UI/UX audit #33).
+    final editable = !t.isLocked && _canUpdate;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _eyebrow('Description'),
+      Row(children: [
+        Expanded(child: _eyebrow('Description')),
+        if (editable)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _editDescription(t),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(PhosphorIconsRegular.pencilSimple,
+                  size: 13.sp, color: AppColors.blueBright),
+              SizedBox(width: 4.w),
+              Text(t.desc.isNotEmpty ? 'Edit' : 'Add',
+                  style: AppText.custom(
+                      size: 12.5,
+                      weight: FontWeight.w700,
+                      color: AppColors.blueBright)),
+            ]),
+          ),
+      ]),
       SizedBox(height: 8.h),
-      Text(
-        t.desc.isNotEmpty
-            ? t.desc
-            : 'No description was captured for this ticket — use Edit to add context.',
-        style: AppText.body(
-                color: t.desc.isNotEmpty
-                    ? AppColors.textLabelAlt
-                    : AppColors.textPlaceholder)
-            .copyWith(height: 1.6),
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: editable ? () => _editDescription(t) : null,
+        child: Text(
+          t.desc.isNotEmpty
+              ? t.desc
+              : (editable
+                  ? 'No description was captured for this ticket — tap Edit to add context.'
+                  : 'No description was captured for this ticket.'),
+          style: AppText.body(
+                  color: t.desc.isNotEmpty
+                      ? AppColors.textLabelAlt
+                      : AppColors.textPlaceholder)
+              .copyWith(height: 1.6),
+        ),
       ),
     ]);
   }
@@ -1939,6 +1985,50 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
     }
   }
 
+  /// Header subject, edited in place rather than through the full form
+  /// (UI/UX audit #33 — parity with Lead / Task / Project detail).
+  Future<void> _editSubject(Ticket t) async {
+    if (t.isLocked || !ensurePermission(ref, 'issue', PermVerb.update)) return;
+    final v = await _promptText(
+        title: 'Subject', initial: t.subject, multiline: false);
+    if (v == null || !mounted) return;
+    final next = v.trim();
+    if (next.isEmpty) {
+      ref.read(toastProvider.notifier).show('A ticket needs a subject.');
+      return;
+    }
+    if (next == t.subject.trim()) return;
+    await _patch(t, {'subject': next}, 'Subject updated');
+  }
+
+  /// Description, edited in place (UI/UX audit #33). An empty value is allowed —
+  /// it clears the description.
+  Future<void> _editDescription(Ticket t) async {
+    if (t.isLocked || !ensurePermission(ref, 'issue', PermVerb.update)) return;
+    final v = await _promptText(
+        title: 'Description', initial: t.desc, multiline: true);
+    if (v == null || !mounted) return;
+    final next = v.trim();
+    if (next == t.desc.trim()) return;
+    await _patch(t, {'description': next}, 'Description updated');
+  }
+
+  /// A small text sheet used by the inline subject / description editors.
+  /// Returns the typed text, or null when dismissed without saving. The sheet
+  /// owns its controller (see [_TicketTextEditSheet]) so it is disposed only
+  /// once the sheet has fully closed, not mid-dismissal.
+  Future<String?> _promptText({
+    required String title,
+    required String initial,
+    required bool multiline,
+  }) {
+    return showClozrSheet<String>(
+      context: context,
+      builder: (ctx) => _TicketTextEditSheet(
+          title: title, initial: initial, multiline: multiline),
+    );
+  }
+
   /// “Changed elsewhere — Reload” (webapp `StaleRecordNotice`, C06).
   Widget _staleNotice(Ticket t) => Container(
         padding: EdgeInsets.fromLTRB(14.w, 10.h, 8.w, 10.h),
@@ -2638,6 +2728,95 @@ class _SearchField extends StatelessWidget {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// The subject / description inline-edit sheet (UI/UX audit #33). It owns its
+/// own [TextEditingController] so the controller is disposed with the widget
+/// after the sheet closes — disposing it the instant the sheet is popped races
+/// the close animation, which still reads the controller.
+class _TicketTextEditSheet extends StatefulWidget {
+  const _TicketTextEditSheet({
+    required this.title,
+    required this.initial,
+    required this.multiline,
+  });
+
+  final String title;
+  final String initial;
+  final bool multiline;
+
+  @override
+  State<_TicketTextEditSheet> createState() => _TicketTextEditSheetState();
+}
+
+class _TicketTextEditSheetState extends State<_TicketTextEditSheet> {
+  late final TextEditingController _ctrl = TextEditingController(
+      text: widget.initial)
+    ..selection = TextSelection.collapsed(offset: widget.initial.length);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SheetHeader(title: widget.title),
+        Padding(
+          padding: EdgeInsets.fromLTRB(18.w, 4.h, 18.w, 10.h),
+          child: TextField(
+            controller: _ctrl,
+            autofocus: true,
+            minLines: widget.multiline ? 3 : 1,
+            maxLines: widget.multiline ? 8 : 1,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction:
+                widget.multiline ? TextInputAction.newline : TextInputAction.done,
+            style: AppText.custom(
+                size: 15, weight: FontWeight.w600, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText:
+                  widget.multiline ? 'Add context for this ticket' : widget.title,
+              filled: true,
+              fillColor: AppColors.bgChipGrey,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10.r),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding:
+                  EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
+            ),
+            onSubmitted: widget.multiline
+                ? null
+                : (val) => Navigator.of(context).pop(val),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(18.w, 0, 18.w, 18.h),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(context).pop(_ctrl.text),
+            child: Container(
+              height: 46.h,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: AppColors.navy,
+                  borderRadius: BorderRadius.circular(12.r)),
+              child: Text('Save',
+                  style: AppText.custom(
+                      size: 15, weight: FontWeight.w700, color: AppColors.white)),
+            ),
+          ),
+        ),
+      ]),
+      ),
     );
   }
 }

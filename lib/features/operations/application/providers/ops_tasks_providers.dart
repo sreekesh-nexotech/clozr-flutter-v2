@@ -128,8 +128,42 @@ final opsTasksRepositoryProvider = Provider<OpsTasksRepository>((ref) {
 final opsTaskStatusCatalogProvider =
     FutureProvider<List<CatalogOption>>((ref) async {
   if (!await opsModuleReadable(ref, 'project_task')) return const [];
-  return ref.watch(opsTasksRepositoryProvider).getOpsTaskStatuses();
+  final out = await ref.watch(opsTasksRepositoryProvider).getOpsTaskStatuses();
+  // The fetch answers `[]` on any failure (timeout, slow backend, a request
+  // caught mid token-refresh), and an org always has task statuses — so empty
+  // means "failed". Left alone, that empty list was cached for the whole
+  // session: the drawer fell back to built-in keys (`status__in=open` → "open
+  // is not a valid UUID"), pills lost the org's names and Mark complete had no
+  // id to send. Retry with backoff until it loads; a success resets the count.
+  if (out.isEmpty && ApiConfig.apiEnabled) {
+    if (_opsStatusRetries < _opsStatusRetryCap) {
+      final delay = Duration(seconds: 3 << _opsStatusRetries);
+      _opsStatusRetries++;
+      final timer = Timer(delay, ref.invalidateSelf);
+      ref.onDispose(timer.cancel);
+    }
+  } else {
+    _opsStatusRetries = 0;
+  }
+  return out;
 });
+
+/// Background retries of an empty [opsTaskStatusCatalogProvider] (3 s, 6 s, 12 s,
+/// 24 s, 48 s). Module-level so it survives the provider's own invalidation.
+int _opsStatusRetries = 0;
+const _opsStatusRetryCap = 5;
+
+/// The status catalog, re-fetched once on the spot when the cached copy is
+/// empty — for actions (Mark complete, the status sheet) that cannot proceed
+/// without the org's status ids and should not wait for the background retry.
+Future<List<CatalogOption>> ensureOpsTaskStatuses(WidgetRef ref) async {
+  var out = await ref.read(opsTaskStatusCatalogProvider.future);
+  if (out.isEmpty && ApiConfig.apiEnabled) {
+    ref.invalidate(opsTaskStatusCatalogProvider);
+    out = await ref.read(opsTaskStatusCatalogProvider.future);
+  }
+  return out;
+}
 
 /// Synchronous view — empty while in flight, in mock mode and on failure, which
 /// callers read as "use the built-in vocabulary".

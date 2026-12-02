@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../../app/config/constants.dart';
+import '../../../../app/router/routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/network/app_error.dart';
 import '../../../../core/storage/remembered_email.dart';
 import '../../application/providers/auth_providers.dart';
 import '../../domain/entities/auth_session.dart';
-import '../components/login_backdrop.dart';
+import '../components/auth_form_widgets.dart';
 
 enum _LoginStep { credentials, challenge, enrol }
 
@@ -181,134 +182,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final reason = ref.watch(signOutReasonProvider);
     final signOutMessage =
         reason == null ? null : signOutReasonMessages[reason];
-    return Scaffold(
-      backgroundColor: AppColors.bgScreen,
-      body: Stack(
-        children: [
-          const Positioned.fill(child: LoginBackdrop()),
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 32.h),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 400.w),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Brand lockup, centred above the card like the webapp's
-                      // sign-in header. The logo sits on a square transparent
-                      // canvas, so Align + ClipRect trim it to the artwork.
-                      Center(
-                        child: ClipRect(
-                          child: Align(
-                            widthFactor: 0.88,
-                            heightFactor: 0.47,
-                            child: Image.asset(
-                              'assets/Clozr-Regular-1080px.png',
-                              height: 40.h / 0.47,
-                              fit: BoxFit.contain,
-                              filterQuality: FilterQuality.medium,
-                              semanticLabel: AppConstants.brandName,
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 24.h),
-                      Container(
-                        padding: EdgeInsets.fromLTRB(22.w, 26.h, 22.w, 22.h),
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(16.r),
-                          border: Border.all(color: AppColors.bgSubtle),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.navy.withOpacity(0.06),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              switch (_step) {
-                                _LoginStep.credentials => 'Welcome back',
-                                _LoginStep.challenge =>
-                                  'Two-factor verification',
-                                _LoginStep.enrol => 'Set up two-factor sign-in',
-                              },
-                              textAlign: TextAlign.center,
-                              style: AppText.h1(),
-                            ),
-                            SizedBox(height: 4.h),
-                            Text(
-                              switch (_step) {
-                                _LoginStep.credentials =>
-                                  'Sign in to your account',
-                                _LoginStep.challenge =>
-                                  'One more step to sign in',
-                                _LoginStep.enrol =>
-                                  'Your organization requires it',
-                              },
-                              textAlign: TextAlign.center,
-                              style: AppText.bodyMuted(),
-                            ),
-                            SizedBox(height: 22.h),
-                            if (_error == null && signOutMessage != null) ...[
-                              // The webapp's sign-out notice: why the server ended
-                              // the last session, until the next sign-in attempt.
-                              _notice(signOutMessage, Icons.info_outline,
-                                  AppColors.blueBright),
-                              SizedBox(height: 16.h),
-                            ],
-                            if (_error != null) ...[
-                              _notice(_error!, Icons.error_outline,
-                                  AppColors.error),
-                              SizedBox(height: 16.h),
-                            ],
-                            ...switch (_step) {
-                              _LoginStep.credentials => _credentialFields(),
-                              _LoginStep.challenge => _challengeFields(),
-                              _LoginStep.enrol => _enrolFields(),
-                            },
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+    return AuthCardShell(
+      title: switch (_step) {
+        _LoginStep.credentials => 'Welcome back',
+        _LoginStep.challenge => 'Two-factor verification',
+        _LoginStep.enrol => 'Set up two-factor sign-in',
+      },
+      subtitle: switch (_step) {
+        _LoginStep.credentials => 'Sign in to your account',
+        _LoginStep.challenge => 'One more step to sign in',
+        _LoginStep.enrol => 'Your organization requires it',
+      },
+      children: [
+        if (_error == null && signOutMessage != null) ...[
+          // The webapp's sign-out notice: why the server ended the last
+          // session, until the next sign-in attempt.
+          _notice(signOutMessage, Icons.info_outline, AppColors.blueBright),
+          SizedBox(height: 16.h),
         ],
-      ),
+        if (_error != null) ...[
+          _notice(_error!, Icons.error_outline, AppColors.error),
+          SizedBox(height: 16.h),
+        ],
+        ...switch (_step) {
+          _LoginStep.credentials => _credentialFields(),
+          _LoginStep.challenge => _challengeFields(),
+          _LoginStep.enrol => _enrolFields(),
+        },
+      ],
     );
   }
 
   /// Icon + message banner (webapp's info / danger alert), tinted by [color].
-  Widget _notice(String message, IconData icon, Color color) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.07),
-        borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(color: color.withOpacity(0.25)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(top: 1.h),
-            child: Icon(icon, size: 16.r, color: color),
-          ),
-          SizedBox(width: 8.w),
-          Expanded(child: Text(message, style: AppText.caption(color: color))),
-        ],
-      ),
-    );
-  }
+  Widget _notice(String message, IconData icon, Color color) =>
+      AuthNotice(message, icon: icon, color: color);
 
   List<Widget> _credentialFields() => [
         _field(_email,
@@ -338,7 +245,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           onSubmitted: (_) => _submitCredentials(),
         ),
         SizedBox(height: 8.h),
-        _rememberRow(),
+        Row(
+          children: [
+            Expanded(child: _rememberRow()),
+            _forgotPasswordLink(),
+          ],
+        ),
         SizedBox(height: 16.h),
         _primaryButton('Sign in', _submitCredentials),
         SizedBox(height: 14.h),
@@ -348,6 +260,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           style: AppText.caption(),
         ),
       ];
+
+  /// Opens the public reset-request screen, carrying over whatever address is
+  /// already typed so it needn't be entered twice.
+  Widget _forgotPasswordLink() {
+    return TextButton(
+      onPressed: _busy
+          ? null
+          : () {
+              final email = _email.text.trim();
+              context.push(Uri(
+                path: Routes.forgotPassword,
+                queryParameters: email.isEmpty ? null : {'email': email},
+              ).toString());
+            },
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text('Forgot password?',
+          style: AppText.captionStrong(color: AppColors.blueBright)),
+    );
+  }
 
   /// "Remember me" — the email only, and it says so, so nobody reads it as a
   /// stored password.
@@ -507,68 +442,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ValueChanged<String>? onSubmitted,
     Iterable<String>? autofill,
     TextInputAction? action,
-  }) {
-    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10.r),
-          borderSide: BorderSide(color: c, width: w),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: AppText.captionStrong(color: AppColors.textSecondary)),
-        SizedBox(height: 6.h),
-        TextField(
-          controller: controller,
-          obscureText: obscure,
-          keyboardType: keyboard,
-          textInputAction: action,
-          autofillHints: autofill,
-          enabled: !_busy,
-          onSubmitted: onSubmitted,
-          style: AppText.body(),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: AppText.body(color: AppColors.textPlaceholder),
-            filled: true,
-            fillColor: AppColors.bgPage,
-            suffixIcon: suffix,
-            contentPadding:
-                EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
-            border: border(AppColors.borderInput),
-            enabledBorder: border(AppColors.borderInput),
-            disabledBorder: border(AppColors.bgSubtle),
-            focusedBorder: border(AppColors.blueBright, 1.5),
-          ),
-        ),
-      ],
-    );
-  }
+  }) =>
+      AuthTextField(
+        controller: controller,
+        label: label,
+        hint: hint,
+        enabled: !_busy,
+        obscure: obscure,
+        keyboard: keyboard,
+        suffix: suffix,
+        onSubmitted: onSubmitted,
+        autofill: autofill,
+        action: action,
+      );
 
-  Widget _primaryButton(String label, Future<void> Function() onTap) {
-    return SizedBox(
-      height: 48.h,
-      child: FilledButton(
-        onPressed: _busy ? null : () => onTap(),
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.navy,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10.r),
-          ),
-        ),
-        child: _busy
-            ? SizedBox(
-                width: 20.r,
-                height: 20.r,
-                child: const CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.white,
-                ),
-              )
-            : Text(label, style: AppText.bodyStrong(color: AppColors.white)),
-      ),
-    );
-  }
+  Widget _primaryButton(String label, Future<void> Function() onTap) =>
+      AuthPrimaryButton(label: label, busy: _busy, onPressed: () => onTap());
 
   Widget _backLink() {
     return TextButton(

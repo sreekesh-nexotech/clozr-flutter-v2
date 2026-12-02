@@ -274,6 +274,66 @@ void main() {
       expect(tokens.hasSession, isFalse);
     });
 
+    test('a refresh that fails on the server side (5xx) keeps the session',
+        () async {
+      adapter.on('/crm/leads/', 401, {'code': 401, 'message': 'expired'});
+      adapter.on('/auth/login/refresh/', 502, {'message': 'Bad gateway'});
+
+      await expectLater(
+          dio.get<dynamic>('/crm/leads/'), throwsA(isA<DioException>()));
+      expect(expired, isFalse);
+      expect(tokens.hasSession, isTrue);
+
+      // The next request refreshes successfully — no re-login needed.
+      adapter.on('/crm/leads/', 401, {'code': 401, 'message': 'expired'});
+      adapter.on('/auth/login/refresh/', 200, {'access': 'new-access'});
+      adapter.on('/crm/leads/', 200, {'count': 0, 'results': []});
+      final res = await dio.get<dynamic>('/crm/leads/');
+      expect(res.statusCode, 200);
+      expect(tokens.accessToken, 'new-access');
+    });
+
+    test('preflight refresh refused → signs out instead of sending tokenless',
+        () async {
+      await tokens.saveTokens(
+          access: jwt(DateTime.now().subtract(const Duration(minutes: 5))),
+          refresh: 'refresh-1');
+      adapter.on('/auth/login/refresh/', 401,
+          {'code': 'token_not_valid', 'detail': 'Token is invalid or expired'});
+
+      await expectLater(
+          dio.get<dynamic>('/crm/leads/'), throwsA(isA<DioException>()));
+      expect(expired, isTrue);
+      expect(tokens.hasSession, isFalse);
+      expect(adapter.calls.where((c) => c.contains('/crm/leads/')), isEmpty);
+    });
+
+    test('a 401 with no session left signs out (never stuck on "Couldn\'t load")',
+        () async {
+      await tokens.clear();
+      adapter.on('/crm/leads/', 401, {'code': 401, 'message': 'no token'});
+
+      await expectLater(
+          dio.get<dynamic>('/crm/leads/'), throwsA(isA<DioException>()));
+      expect(expired, isTrue);
+    });
+
+    test('a later refresh still runs after one that had no refresh token',
+        () async {
+      await tokens.clear();
+      adapter.on('/crm/leads/', 401, {'code': 401, 'message': 'no token'});
+      await expectLater(
+          dio.get<dynamic>('/crm/leads/'), throwsA(isA<DioException>()));
+
+      // Logged back in: a 401 must reach the refresh endpoint again.
+      await tokens.saveTokens(access: 'a2', refresh: 'refresh-2');
+      adapter.on('/crm/leads/', 401, {'code': 401, 'message': 'expired'});
+      adapter.on('/auth/login/refresh/', 200, {'access': 'a3'});
+      adapter.on('/crm/leads/', 200, {'count': 0, 'results': []});
+      final res = await dio.get<dynamic>('/crm/leads/');
+      expect(res.statusCode, 200);
+    });
+
     test('session_revoked logs out immediately without refreshing', () async {
       adapter.on('/crm/leads/', 401,
           {'detail': 'Session has been revoked.', 'code': 'session_revoked'});

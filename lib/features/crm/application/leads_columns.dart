@@ -173,6 +173,10 @@ String? _customText(Object? value, String type) {
     case 'date':
       final date = parseApiDate(value);
       return date != null ? absoluteDate(date) : _plainText(value);
+    case 'datetime':
+      // "01/12/2026, 17:30" — the time is half of what was recorded.
+      final at = parseApiDate(value);
+      return at != null ? absoluteDateTime(at) : _plainText(value);
     case 'multi_select':
       if (value is List) {
         final parts = value.map((v) => '$v').where((v) => v.isNotEmpty);

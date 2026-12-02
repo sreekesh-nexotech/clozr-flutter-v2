@@ -9,7 +9,9 @@ import '../../core/auth/module_access_gate.dart';
 import '../../features/auth/presentation/components/module_guard.dart';
 import '../../core/auth/session_gate.dart';
 import '../../core/config/api_config.dart';
+import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/password_reset_confirm_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/shell/domain/nav_catalog.dart';
 import '../../features/shell/presentation/clozr_shell.dart';
@@ -56,6 +58,13 @@ import '../../features/helpdesk/presentation/screens/help_home_screen.dart';
 import '../../features/helpdesk/presentation/screens/tickets_screen.dart';
 import '../../features/helpdesk/presentation/screens/ticket_detail_screen.dart';
 import '../../features/helpdesk/presentation/screens/ticket_trash_screen.dart';
+import '../../features/attendance/presentation/attendance_all_set_screen.dart';
+import '../../features/attendance/presentation/attendance_day_screen.dart';
+import '../../features/attendance/presentation/attendance_history_screen.dart';
+import '../../features/attendance/presentation/attendance_intro_screen.dart';
+import '../../features/attendance/presentation/attendance_location_screen.dart';
+import '../../features/attendance/presentation/attendance_reminder_screen.dart';
+import '../../features/attendance/presentation/my_attendance_screen.dart';
 import '../../features/onboarding/presentation/product_tours_screen.dart';
 import '../../features/onboarding/presentation/tour_popup_observer.dart';
 import '../../features/helpdesk/presentation/screens/create_ticket_screen.dart';
@@ -149,11 +158,25 @@ final GoRouter appRouter = GoRouter(
     // login screen at a returning user, and don't render an authed screen that
     // would fire 401s before we know the session state.
     if (status == SessionStatus.restoring) {
+      // The public reset screens make no authed calls, so a reset link that
+      // cold-starts the app opens straight away instead of being swallowed
+      // by the splash.
+      if (Routes.publicAuthRoutes.contains(loc)) return null;
       return loc == Routes.splash ? null : Routes.splash;
     }
     final loggedIn = status == SessionStatus.authenticated;
-    final atAuthRoute = loc == Routes.login || loc == Routes.splash;
-    if (!loggedIn) return loc == Routes.login ? null : Routes.login;
+    final atAuthRoute = loc == Routes.login ||
+        loc == Routes.splash ||
+        loc == Routes.forgotPassword;
+    // Signed out: sign-in plus the public password-reset screens.
+    if (!loggedIn) {
+      return loc == Routes.login || Routes.publicAuthRoutes.contains(loc)
+          ? null
+          : Routes.login;
+    }
+    // A reset link tapped while signed in still opens: it may be for this
+    // account (or another), and the link is single-use either way.
+    if (loc == Routes.passwordResetConfirm) return null;
 
     // A signed-in user lands on the Dashboard — but only a role that can
     // actually see it. [landingPathFor] falls back to Dashboard itself while
@@ -180,6 +203,26 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: Routes.login,
       builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: Routes.forgotPassword,
+      builder: (context, state) => ForgotPasswordScreen(
+        initialEmail: state.uri.queryParameters['email'],
+      ),
+    ),
+    GoRoute(
+      path: Routes.passwordResetConfirm,
+      builder: (context, state) {
+        final uid = state.uri.queryParameters['uid'] ?? '';
+        final token = state.uri.queryParameters['token'] ?? '';
+        // Keyed by the link, so a second reset link opened over this screen
+        // starts fresh instead of keeping the first link's state.
+        return PasswordResetConfirmScreen(
+          key: ValueKey('reset:$uid:$token'),
+          uid: uid,
+          token: token,
+        );
+      },
     ),
     // The webapp's Operations URLs, so a shared link (`clozr://app/operations/
     // tasks/<id>`, or the same path from a notification) opens the matching
@@ -359,6 +402,13 @@ final GoRouter appRouter = GoRouter(
         _r(Routes.dashboard, const DashboardScreen()),
         _push(Routes.notifications, const NotificationsScreen()),
         _push(Routes.productTours, const ProductToursScreen()),
+        _push(Routes.attendance, const AttendanceIntroScreen()),
+        _push(Routes.attendanceLocation, const AttendanceLocationScreen()),
+        _push(Routes.attendanceReminder, const AttendanceReminderScreen()),
+        _push(Routes.attendanceAllSet, const AttendanceAllSetScreen()),
+        _push(Routes.myAttendance, const MyAttendanceScreen()),
+        _push(Routes.attendanceHistory, const AttendanceHistoryScreen()),
+        _push(Routes.attendanceDay, const AttendanceDayScreen()),
         _r(Routes.rewards, const RewardsScreen()),
         // Unified Approvals. Webapp: no module guard — anyone may have
         // requests of their own, and the server scopes every row; what a

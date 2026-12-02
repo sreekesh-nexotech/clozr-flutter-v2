@@ -124,10 +124,14 @@ class _QuoteLinesEditorState extends ConsumerState<QuoteLinesEditor> {
   }
 
   Future<void> _pickProduct(QuoteFormItem it) async {
-    final usable = [
+    // A–Z by name, as the web builder's picker (`products/options/` orders by
+    // `product_name`, then id). The catalog itself arrives newest-first, which
+    // stranded an early package such as "On-grid 3 kW Economy" far from the
+    // rest of its family, so it read as missing.
+    final usable = sortedForPicker([
       for (final p in widget.catalog)
         if (p.active || p.id == it.productId) p
-    ];
+    ]);
     final id = await showSearchPicker<String>(
       context: context,
       title: 'Select product',

@@ -127,11 +127,17 @@ class ViewColumn extends Equatable {
 
   /// Webapp `customFieldKind`: the control a custom field renders as.
   /// Dropdown and multi-select are both a single-value picker there.
+  ///
+  /// A Date & Time field stays `datetime`. Folding it into `date` (as the
+  /// webapp's kind map does) showed it date-only on every detail row, gave the
+  /// Add/Edit forms a date-only picker whose value then failed the form's own
+  /// "Must be a date and time" check, and — on an edit — overwrote the stored
+  /// time with midnight.
   static String _customControl(String fieldType) => switch (fieldType) {
         'number' => 'number',
         'decimal' => 'decimal',
         'date' => 'date',
-        'datetime' => 'date',
+        'datetime' => 'datetime',
         'boolean' => 'boolean',
         'textarea' => 'text',
         '' => '',

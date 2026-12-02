@@ -10,14 +10,17 @@ import '../domain/tour.dart';
 import '../infrastructure/onboarding_remote_ds.dart';
 import 'tour_event_queue.dart';
 
-/// Build switch, off by default (webapp `VITE_ONBOARDING_TOURS`):
-/// `--dart-define=ONBOARDING_TOURS=true`. Off means nothing is fetched,
+/// Build switch, ON by default (webapp `VITE_ONBOARDING_TOURS`); turn it off
+/// with `--dart-define=ONBOARDING_TOURS=false`. Off means nothing is fetched,
 /// nothing is shown and the Product tours entry is hidden.
-const onboardingToursEnabled = bool.fromEnvironment('ONBOARDING_TOURS');
+const onboardingToursEnabled =
+    bool.fromEnvironment('ONBOARDING_TOURS', defaultValue: true);
 
-/// Dev aid: `--dart-define=ONBOARDING_SAMPLE_TOUR=true` adds the built-in
-/// draft tours while the server has no `mobile` tours published.
-const onboardingSampleTours = bool.fromEnvironment('ONBOARDING_SAMPLE_TOUR');
+/// The built-in tours (Welcome, Working with leads), ON by default; they are
+/// used only while the server has no `mobile` tours published. Turn off with
+/// `--dart-define=ONBOARDING_SAMPLE_TOUR=false`.
+const onboardingSampleTours =
+    bool.fromEnvironment('ONBOARDING_SAMPLE_TOUR', defaultValue: true);
 
 enum TourPhase { idle, invited, running, paused }
 

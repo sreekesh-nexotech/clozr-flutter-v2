@@ -1096,9 +1096,18 @@ class LeadSchemaFormState extends ConsumerState<LeadSchemaForm> {
     final picked = await pickSheetTime(context,
         current == null ? '' : sheetTimeLabel(TimeOfDay.fromDateTime(current)));
     if (!mounted) return;
-    final time = picked ?? const TimeOfDay(hour: 0, minute: 0);
-    setState(
-        () => ctrl.text = '${sheetIsoDate(day)}T${sheetTimeLabel(time)}:00');
+    // Dismissing the time picker keeps the time already stored (re-picking
+    // only the day must not reset a 17:30 visit to midnight); midnight is the
+    // fallback only when there was no time yet.
+    final time = picked ??
+        (current == null
+            ? const TimeOfDay(hour: 0, minute: 0)
+            : TimeOfDay.fromDateTime(current));
+    setState(() {
+      ctrl.text = '${sheetIsoDate(day)}T${sheetTimeLabel(time)}:00';
+      _errors.remove(c.name);
+    });
+    widget.onValueChanged?.call();
   }
 
   bool get _dueDateBlank {

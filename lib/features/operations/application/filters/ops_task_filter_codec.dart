@@ -27,7 +27,7 @@ class OpsTaskFilterCodec {
   Map<String, dynamic> encode(FilterValues v) {
     final out = <String, dynamic>{};
 
-    _choice(out, v.choice('statuses'), 'status', statuses);
+    _choice(out, v.choice('statuses'), 'status', statuses, idsOnly: true);
     // Projects: the drawer already keys its options by `project_id`.
     _choice(out, v.choice('projects'), 'project', const []);
     // Priority and type are pass-through: priority is a static server-side set,
@@ -179,12 +179,18 @@ class OpsTaskFilterCodec {
     String param,
     List<CatalogOption> catalog, {
     bool toUser = false,
+    bool idsOnly = false,
   }) {
     if (value == null || value.ids.isEmpty) return;
     final ids = <String>[];
     for (final id in value.ids) {
       final resolved = toUser ? _userId(id) : _serverId(catalog, id);
-      if (resolved != null && resolved.isNotEmpty) ids.add(resolved);
+      if (resolved == null || resolved.isEmpty) continue;
+      // A UUID-keyed param must never get a name. With the status catalog not
+      // (yet) loaded the drawer offers built-in keys and [_serverId] passes
+      // them through, which the server rejected: "“open” is not a valid UUID".
+      if (idsOnly && !_uuid.hasMatch(resolved)) continue;
+      ids.add(resolved);
     }
     // Every option failed to resolve — omit the key rather than send an empty
     // value, which would filter to nothing server-side.
@@ -202,4 +208,8 @@ class OpsTaskFilterCodec {
   }
 
   String? _userId(String id) => id == 'me' ? currentUserId : id;
+
+  static final _uuid = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      caseSensitive: false);
 }

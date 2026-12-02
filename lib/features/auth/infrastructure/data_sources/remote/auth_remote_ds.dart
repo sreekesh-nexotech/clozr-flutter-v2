@@ -49,6 +49,25 @@ class AuthRemoteDataSource {
     return _session(body);
   }
 
+  /// `POST /auth/password-reset/` — emails a reset link. The server answers
+  /// the same generic 200 whether or not the address has an account
+  /// (anti-enumeration), so success says nothing about the address.
+  Future<void> requestPasswordReset(String email) =>
+      _api.post(ApiEndpoints.passwordReset, body: {'email': email});
+
+  /// `POST /auth/password-reset/confirm/` — sets [password] using the
+  /// `uid`/`token` pair from the emailed link. A 400 carries the reason
+  /// (invalid/expired link, or the org's password policy).
+  Future<void> confirmPasswordReset({
+    required String uid,
+    required String token,
+    required String password,
+  }) =>
+      _api.post(
+        ApiEndpoints.passwordResetConfirm,
+        body: {'uid': uid, 'token': token, 'password': password},
+      );
+
   Future<void> logout(String refreshToken) =>
       _api.post(ApiEndpoints.logout, body: {'refresh': refreshToken});
 

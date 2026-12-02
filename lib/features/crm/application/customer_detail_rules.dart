@@ -510,6 +510,10 @@ enum InfoEditKind {
   phone,
   number,
   date,
+
+  /// A custom Date & Time field: a date plus a time, stored as
+  /// `YYYY-MM-DDTHH:MM`.
+  datetime,
   boolean,
   select,
   multiselect,
@@ -599,7 +603,13 @@ String _display(Object? value, String type) {
   if (type == 'phone' && value is String) return PhoneFormat.display(value);
   if (type == 'date' || type == 'datetime') {
     final d = parseApiDate(value);
-    if (d != null) return DateFormat('dd/MM/yyyy').format(d.toLocal());
+    if (d != null) {
+      // A Date & Time value keeps its time ("01/12/2026, 17:30"); a bare
+      // date (or a datetime column that only ever held one) stays a date.
+      final timed = type == 'datetime' && '$value'.contains('T');
+      return DateFormat(timed ? 'dd/MM/yyyy, HH:mm' : 'dd/MM/yyyy')
+          .format(d.toLocal());
+    }
   }
   if (value is Map)
     return _text(value['name']) ?? _text(value['full_name']) ?? '—';
@@ -757,12 +767,14 @@ String valueNeedText(Object? v) {
                         ? InfoEditKind.boolean
                         : type == 'date'
                             ? InfoEditKind.date
-                            : type == 'string'
-                                ? InfoEditKind.text
-                                : type == 'text'
-                                    ? InfoEditKind.multiline
-                                    : InfoEditKind
-                                        .none; // FK / m2m / unknown → read-only
+                            : type == 'datetime'
+                                ? InfoEditKind.datetime
+                                : type == 'string'
+                                    ? InfoEditKind.text
+                                    : type == 'text'
+                                        ? InfoEditKind.multiline
+                                        : InfoEditKind
+                                            .none; // FK / m2m / unknown → read-only
     var shown = _display(value, type);
     if (c.hasChoices && value != null) {
       for (final (v, l) in c.choices) {
@@ -899,7 +911,7 @@ Map<String, dynamic>? customerFieldPatch(CustomerInfoField f, String input) {
     InfoEditKind.number =>
       v.isEmpty ? null : num.tryParse(v.replaceAll(RegExp(r'[,\s]'), '')),
     InfoEditKind.boolean => v == 'true',
-    InfoEditKind.date => v.isEmpty ? null : v,
+    InfoEditKind.date || InfoEditKind.datetime => v.isEmpty ? null : v,
     InfoEditKind.select => v.isEmpty ? null : v,
     InfoEditKind.multiselect =>
       v.isEmpty ? null : v.split(',').where((e) => e.isNotEmpty).toList(),

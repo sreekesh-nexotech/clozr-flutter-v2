@@ -44,7 +44,31 @@ class AuthInterceptor extends Interceptor {
   };
 
   /// In-flight refresh, shared so concurrent 401s trigger a single call.
-  Future<bool>? _refreshing;
+  Future<_RefreshResult>? _refreshing;
+
+  /// The shared refresh. Cleared when *it* completes — not from inside
+  /// [_refresh], whose `finally` could run before `??=` stored the future (no
+  /// refresh token → it completes without awaiting), leaving a settled
+  /// `false` cached for every later refresh in the app's lifetime.
+  Future<_RefreshResult> _sharedRefresh() {
+    final pending = _refreshing;
+    if (pending != null) return pending;
+    final started = _refresh();
+    _refreshing = started;
+    started.whenComplete(() {
+      if (identical(_refreshing, started)) _refreshing = null;
+    });
+    return started;
+  }
+
+  /// The session is unrecoverable: drop it and send the user to login. Before
+  /// this, a failed refresh cleared the tokens without signing out, so every
+  /// later request went out without a token, failed, and the app sat on
+  /// "Couldn't load" until the user logged out and in by hand.
+  Future<void> _endSession() async {
+    await _tokens.clear();
+    onSessionExpired?.call();
+  }
 
   /// Endpoints that authenticate via tokens in the *body* (AllowAny) — a
   /// bearer header must never be attached to these.
@@ -108,13 +132,24 @@ class AuthInterceptor extends Interceptor {
           access != null &&
           _tokens.hasSession &&
           expiresSoon(access)) {
-        final refreshed = await (_refreshing ??= _refresh());
-        if (refreshed) {
+        final result = await _sharedRefresh();
+        if (result == _RefreshResult.ok) {
           access = _tokens.accessToken;
           if (access != null && expiresSoon(access)) {
             _preflightDisabled = true;
           }
+        } else if (result == _RefreshResult.rejected) {
+          // The refresh token itself is dead — nothing this request can do.
+          await _endSession();
+          handler.reject(DioException(
+            requestOptions: options,
+            type: DioExceptionType.cancel,
+            error: 'Session expired',
+          ));
+          return;
         }
+        // `transient`: the refresh call itself failed (timeout, offline,
+        // 5xx). Keep the session and send as-is; a 401 retries the refresh.
       }
       if (access != null) {
         options.headers['Authorization'] = 'Bearer $access';
@@ -142,10 +177,19 @@ class AuthInterceptor extends Interceptor {
     }
     lastSignOutReason = null;
 
-    final shouldAttemptRefresh = response?.statusCode == 401 &&
-        !_isAnonymous(options.path) &&
-        options.extra['retried'] != true &&
-        _tokens.hasSession;
+    final unauthorized =
+        response?.statusCode == 401 && !_isAnonymous(options.path);
+
+    // A 401 with no session left to refresh: sign out rather than let every
+    // screen fail with "Couldn't load" indefinitely.
+    if (unauthorized && !_tokens.hasSession) {
+      onSessionExpired?.call();
+      handler.next(err);
+      return;
+    }
+
+    final shouldAttemptRefresh =
+        unauthorized && options.extra['retried'] != true;
 
     if (!shouldAttemptRefresh) {
       handler.next(err);
@@ -158,11 +202,19 @@ class AuthInterceptor extends Interceptor {
     final current = _tokens.accessToken;
     final replaced =
         current != null && sentWith.isNotEmpty && sentWith != 'Bearer $current';
-    final refreshed = replaced || await (_refreshing ??= _refresh());
-    if (!refreshed) {
-      onSessionExpired?.call();
-      handler.next(err);
-      return;
+    if (!replaced) {
+      final result = await _sharedRefresh();
+      if (result == _RefreshResult.rejected) {
+        await _endSession();
+        handler.next(err);
+        return;
+      }
+      if (result == _RefreshResult.transient) {
+        // Could not reach the refresh endpoint: this request fails, the
+        // session survives, and the next request tries again.
+        handler.next(err);
+        return;
+      }
     }
 
     try {
@@ -189,10 +241,14 @@ class AuthInterceptor extends Interceptor {
     return null;
   }
 
-  Future<bool> _refresh() async {
+  /// Only an answer from the server that refuses the refresh token ends the
+  /// session. A timeout, a dropped connection or a 5xx used to clear the
+  /// tokens too — so one slow refresh call signed a perfectly valid session
+  /// out (and, before [_endSession], without telling the auth layer).
+  Future<_RefreshResult> _refresh() async {
+    final refresh = _tokens.refreshToken;
+    if (refresh == null || refresh.isEmpty) return _RefreshResult.rejected;
     try {
-      final refresh = _tokens.refreshToken;
-      if (refresh == null || refresh.isEmpty) return false;
       final res = await _retryClient.post<Map<String, dynamic>>(
         _refreshUrl,
         data: {'refresh': refresh},
@@ -201,7 +257,7 @@ class AuthInterceptor extends Interceptor {
       // `access_token` — accept either for safety.
       final data = res.data;
       final access = (data?['access'] ?? data?['access_token']) as String?;
-      if (access == null || access.isEmpty) return false;
+      if (access == null || access.isEmpty) return _RefreshResult.transient;
       // A rotated refresh token is kept (the old one may be blacklisted).
       final rotated = (data?['refresh'] ?? data?['refresh_token']) as String?;
       if (rotated != null && rotated.isNotEmpty) {
@@ -209,12 +265,29 @@ class AuthInterceptor extends Interceptor {
       } else {
         await _tokens.updateAccess(access);
       }
-      return true;
-    } on DioException {
-      await _tokens.clear();
-      return false;
-    } finally {
-      _refreshing = null;
+      return _RefreshResult.ok;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      // 400/401/403: blacklisted, expired or malformed refresh token. A
+      // terminal session code on the refresh answer means the same.
+      if (status == 400 || status == 401 || status == 403) {
+        final terminal = _terminalCode(e.response?.data);
+        if (terminal != null) lastSignOutReason = terminal;
+        return _RefreshResult.rejected;
+      }
+      return _RefreshResult.transient;
     }
   }
+}
+
+enum _RefreshResult {
+  /// New access token stored.
+  ok,
+
+  /// The server refused the refresh token — the session is over.
+  rejected,
+
+  /// The refresh could not be completed (network, timeout, 5xx). The session
+  /// is kept and the next request tries again.
+  transient,
 }

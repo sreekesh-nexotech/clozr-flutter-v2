@@ -23,6 +23,17 @@ abstract class AuthRepository {
     required String code,
   });
 
+  /// Asks the server to email a password-reset link to [email]. Succeeds the
+  /// same way whether or not the address has an account.
+  Future<void> requestPasswordReset(String email);
+
+  /// Sets a new password from the emailed link's `uid` + `token`.
+  Future<void> confirmPasswordReset({
+    required String uid,
+    required String token,
+    required String password,
+  });
+
   /// Blacklists the refresh token server-side. Never throws on failure —
   /// local logout must always succeed.
   Future<void> logout(String refreshToken);

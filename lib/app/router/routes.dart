@@ -20,6 +20,16 @@ class Routes {
   static const splash = '/splash';
   static const login = '/login';
 
+  /// Public "email me a reset link" screen.
+  static const forgotPassword = '/forgot-password';
+
+  /// Public "set a new password" screen. Same path as the webapp's emailed
+  /// link (`?uid=&token=`), so `clozr://app/password-reset/confirm?…` opens it.
+  static const passwordResetConfirm = '/password-reset/confirm';
+
+  /// Screens reachable without a session.
+  static const publicAuthRoutes = {forgotPassword, passwordResetConfirm};
+
   // CRM
   static const home = '/home';
   static const leads = '/leads';
@@ -87,6 +97,17 @@ class Routes {
 
   /// Product tours: every tour with Start / Resume / Replay.
   static const productTours = '/product-tours';
+
+  /// Attendance check-in flow, opened from CRM Home's check-in card.
+  static const attendance = '/attendance';
+  static const attendanceLocation = '/attendance/location';
+  static const attendanceReminder = '/attendance/reminder';
+  static const attendanceAllSet = '/attendance/done';
+  static const myAttendance = '/attendance/me';
+  static const attendanceHistory = '/attendance/history';
+
+  /// One day of attendance history; takes `?date=yyyy-mm-dd`.
+  static const attendanceDay = '/attendance/day';
   static const rewards = '/rewards';
 
   /// Unified Approvals (`docs-flutter/APPROVALS_FLUTTER_ROUTEMAP.md`). Takes
@@ -173,6 +194,13 @@ class Routes {
     dashboard: RouteMeta(NavContext.dash, true),
     notifications: RouteMeta(NavContext.crm, false),
     productTours: RouteMeta(NavContext.crm, false),
+    attendance: RouteMeta(NavContext.crm, false),
+    attendanceLocation: RouteMeta(NavContext.crm, false),
+    attendanceReminder: RouteMeta(NavContext.crm, false),
+    attendanceAllSet: RouteMeta(NavContext.crm, false),
+    myAttendance: RouteMeta(NavContext.crm, false),
+    attendanceHistory: RouteMeta(NavContext.crm, false),
+    attendanceDay: RouteMeta(NavContext.crm, false),
     rewards: RouteMeta(NavContext.crm, false),
     approvals: RouteMeta(NavContext.crm, false),
     approvalDetail: RouteMeta(NavContext.crm, false),

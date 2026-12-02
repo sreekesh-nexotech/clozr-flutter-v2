@@ -2301,12 +2301,17 @@ class _OpsTaskDetailScreenState extends ConsumerState<OpsTaskDetailScreen> {
   /// status sheet): the org's first completed status.
   Future<void> _markComplete(OpsTask task) async {
     if (!_ensureCanEdit(task.id)) return;
-    await ref.read(opsTaskStatusCatalogProvider.future);
+    await ensureOpsTaskStatuses(ref);
     if (!mounted) return;
     final catalog = ref.read(opsTaskStatusOptionsProvider);
-    final done = catalog
-        .where((s) => opsTaskStatusKey(name: s.name) == 'completed')
-        .firstOrNull;
+    // The server's own flag first (`is_closed && !is_cancelled`, as the subtask
+    // tick resolves it): an org whose done lane is called "Closed" or
+    // "Finished" has no "complete"/"done" in the name, and name-matching alone
+    // told it there was no completed status.
+    final done = catalog.where((s) => s.isClosed && !s.isCancelled).firstOrNull ??
+        catalog
+            .where((s) => opsTaskStatusKey(name: s.name) == 'completed')
+            .firstOrNull;
     final name = done?.name ?? (catalog.isEmpty ? 'completed' : null);
     if (name == null) {
       ref
@@ -2326,7 +2331,7 @@ class _OpsTaskDetailScreenState extends ConsumerState<OpsTaskDetailScreen> {
     // Wait for the catalog before opening. `read` alone returned whatever was
     // cached — which on a detail screen reached directly is nothing, so every
     // pick then failed to resolve to an id.
-    await ref.read(opsTaskStatusCatalogProvider.future);
+    await ensureOpsTaskStatuses(ref);
     if (!mounted) return;
 
     // The org's own statuses, keyed **and labelled** by their own name; the

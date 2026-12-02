@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../../../core/utils/audit_wording.dart';
 import 'package:intl/intl.dart';
 
@@ -306,6 +308,22 @@ class AuditLogRemoteDataSource {
     'modified_by',
   };
 
+  /// [v] as a map when it is a JSON-encoded object (or, with [allowMap], an
+  /// already-decoded one); else null. A plain map elsewhere is a related
+  /// record and keeps reading as its name.
+  static Map? _jsonObject(Object? v, {bool allowMap = false}) {
+    if (v is Map) return allowMap ? v : null;
+    if (v is! String) return null;
+    final t = v.trim();
+    if (!t.startsWith('{') || !t.endsWith('}')) return null;
+    try {
+      final decoded = jsonDecode(t);
+      return decoded is Map ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   static String _diffValue(Object? v) {
     if (v == null) return '—';
     if (v is bool) return v ? 'Yes' : 'No';
@@ -365,9 +383,24 @@ class AuditLogRemoteDataSource {
         ].join(', ')}');
         continue;
       }
-      final from =
-          _diffValue(raw.containsKey('old') ? raw['old'] : raw['before']);
-      final to = _diffValue(raw.containsKey('new') ? raw['new'] : raw['after']);
+      final oldRaw = raw.containsKey('old') ? raw['old'] : raw['before'];
+      final newRaw = raw.containsKey('new') ? raw['new'] : raw['after'];
+      // `custom_fields` arrives as two JSON-encoded objects
+      // ('{"site_visited_on": "2026-12-01T00:30:00"}'). Printed as-is the line
+      // read as raw JSON; split it into one change per custom field instead.
+      final custom = field == 'custom_fields';
+      final oldMap = _jsonObject(oldRaw, allowMap: custom),
+          newMap = _jsonObject(newRaw, allowMap: custom);
+      if (oldMap != null || newMap != null) {
+        final before = oldMap ?? const {}, after = newMap ?? const {};
+        for (final key in {...before.keys, ...after.keys}) {
+          final from = _diffValue(before[key]), to = _diffValue(after[key]);
+          if (from != to) out.add('${_humanize('$key')}: $from → $to');
+        }
+        continue;
+      }
+      final from = _diffValue(oldRaw);
+      final to = _diffValue(newRaw);
       if (from != to) out.add('$label: $from → $to');
     }
     return out.join('; ');

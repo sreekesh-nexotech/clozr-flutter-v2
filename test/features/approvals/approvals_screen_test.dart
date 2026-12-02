@@ -164,6 +164,47 @@ void main() {
     expect(find.text('Escalate'), findsNothing);
   });
 
+  testWidgets('approver actions stay on one line (Escalate / Reject / Approve)',
+      (tester) async {
+    final repo = _EmptyRepo(
+      record: const RecordApprovalState(
+        pending: PendingApproval(
+          id: 'a1',
+          kind: 'close',
+          to: 'Completed',
+          approverName: 'Priya Nair',
+          canDecide: true,
+          canEscalate: true,
+        ),
+      ),
+    );
+    await tester.pumpWidget(_host(
+        const ApprovalBanner(module: 'task', objectId: 't1'),
+        repo: repo));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Escalate'), findsOneWidget);
+    expect(find.text('Reject'), findsOneWidget);
+    expect(find.text('Approve'), findsOneWidget);
+
+    // Each action is an Expanded cell of a single row, so Approve never wraps
+    // under Escalate/Reject on a narrow card (the bug this guards against).
+    for (final label in ['Escalate', 'Reject', 'Approve']) {
+      expect(
+        find.ancestor(of: find.text(label), matching: find.byType(Expanded)),
+        findsOneWidget,
+        reason: '$label should share the action row width',
+      );
+    }
+
+    // All three therefore sit on the same horizontal line.
+    final y = tester.getCenter(find.text('Approve')).dy;
+    expect(tester.getCenter(find.text('Reject')).dy,
+        moreOrLessEquals(y, epsilon: 1));
+    expect(tester.getCenter(find.text('Escalate')).dy,
+        moreOrLessEquals(y, epsilon: 1));
+  });
+
   testWidgets('no banner when nothing waits on the record', (tester) async {
     await tester.pumpWidget(_host(
         const ApprovalBanner(module: 'task', objectId: 't1'),

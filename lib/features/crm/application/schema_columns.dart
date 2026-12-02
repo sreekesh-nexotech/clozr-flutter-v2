@@ -1,3 +1,4 @@
+import '../../../core/utils/relative_time.dart';
 import '../domain/entities/view_schema.dart';
 
 /// Rendering a schema-configured column that the app has no typed field for.
@@ -90,8 +91,16 @@ List<({String label, String value})> dynamicRowColumns({
 }
 
 /// Reads [column] straight off a raw API row, by name.
-String? rawColumnText(Map<String, dynamic> raw, ViewColumn column) =>
-    formatRawValue(raw[column.customKey] ?? raw[column.name]);
+String? rawColumnText(Map<String, dynamic> raw, ViewColumn column) {
+  final value = raw[column.customKey] ?? raw[column.name];
+  // [formatRawValue] shortens any timestamp to its date, which is right for a
+  // `created_at` but drops the half of a Date & Time field the user chose.
+  if (column.type == 'datetime' && value is String) {
+    final at = parseApiDate(value);
+    if (at != null) return absoluteDateTime(at);
+  }
+  return formatRawValue(value);
+}
 
 /// A raw JSON value as one line of card text, or null when there is nothing
 /// worth showing.
