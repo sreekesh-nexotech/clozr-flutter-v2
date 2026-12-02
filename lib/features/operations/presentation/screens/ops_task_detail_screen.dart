@@ -58,6 +58,7 @@ import '../../application/providers/projects_providers.dart';
 import '../../domain/entities/ops_task.dart';
 import '../components/ops_detail_widgets.dart';
 import '../components/ops_widgets.dart';
+import '../../../record_forms/presentation/components/record_forms_card.dart';
 
 /// Ops task detail — summary, details, checkable subtasks, dependency chips,
 /// notes and audit log. Status opens a picker sheet; subtasks drive progress.
@@ -253,6 +254,14 @@ class _OpsTaskDetailScreenState extends ConsumerState<OpsTaskDetailScreen> {
                     ],
                     SizedBox(height: 14.h),
                     _filesCard(task, locked),
+                    SizedBox(height: 14.h),
+                    // §9.19: the §3.6.3a manager grant reads these but never
+                    // fills (the server says so through can_update / can_start).
+                    RecordFormsCard(
+                      record: (kind: 'project_task', id: task.id),
+                      canFill: !locked,
+                      kinds: const ['checklist', 'form'],
+                    ),
                     _notes(task.id),
                     _auditLog(task, waitingOn),
                   ],

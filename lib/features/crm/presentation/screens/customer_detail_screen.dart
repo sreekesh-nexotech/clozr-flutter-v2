@@ -62,6 +62,7 @@ import '../components/customer_detail/customer_products_sheet.dart';
 import '../../application/customer_detail_rules.dart';
 import '../../../auth/application/providers/module_perm_providers.dart';
 import '../../../../core/network/network_providers.dart';
+import '../../../record_forms/presentation/components/record_forms_card.dart';
 
 class CustomerDetailScreen extends ConsumerStatefulWidget {
   const CustomerDetailScreen({super.key});
@@ -950,6 +951,9 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
                     onRecordPayment: () => _recordPayment(cust),
                   ),
                   SizedBox(height: 14.h),
+                  // §9.19: the customer's forms plus its converted leads'
+                  // (read-only, tagged "From lead").
+                  RecordFormsCard(record: (kind: 'customer', id: cust.id)),
                   CustomerNotesCard(customer: cust, threadKey: _notesKey),
                   SizedBox(height: 14.h),
                   // Webapp `CustomerAccountingPanel`: only while accounting is

@@ -57,6 +57,7 @@ import '../sheets/add_sheet_kit.dart';
 import '../../domain/entities/crm_catalog.dart';
 import '../../../../core/network/network_providers.dart';
 import '../../../auth/presentation/components/permission_guard.dart';
+import '../../../record_forms/presentation/components/record_forms_card.dart';
 
 /// Task type → Phosphor glyph (mirrors the prototype's TASKTYPES map).
 const _taskTypeIcons = <String, IconData>{
@@ -576,6 +577,12 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                   SizedBox(height: 14.h),
                   _descFilesCard(task, lead),
                   SizedBox(height: 14.h),
+                  // §9.19.4 (D4): CRM tasks take checklists (and forms if a
+                  // template allows); follow-ups have their own screen.
+                  RecordFormsCard(
+                    record: (kind: 'task', id: task.id),
+                    kinds: const ['checklist', 'form'],
+                  ),
                   NotesThread(
                     author: ref.watch(noteAuthorProvider),
                     key: _notesKey,

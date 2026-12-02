@@ -304,6 +304,9 @@ class ProjectsRemoteDataSource {
       isArchived: row['is_archived'] == true,
       desc: row['description'] as String? ?? '',
       canManage: row['can_manage'] is bool ? row['can_manage'] as bool : null,
+      canViewCustomer: row['can_view_customer'] is bool
+          ? row['can_view_customer'] as bool
+          : null,
       quotationId: row['quotation'] is String ? row['quotation'] as String : '',
       archivedAt: row['archived_at'] as String? ?? '',
       taskCount:

@@ -94,6 +94,7 @@ import '../../../../core/utils/money_format.dart';
 import '../components/whatsapp_draft_sheet.dart';
 import '../../../messages/domain/entities/conversation.dart' show waDigits;
 import '../../../../core/network/network_providers.dart';
+import '../../../record_forms/presentation/components/record_forms_card.dart';
 
 /// Lead detail — profile card, lead-score/AI card, information card with
 /// owner & assignees, a tabbed activity card (Tasks / Call log / Follow-ups /
@@ -1042,6 +1043,12 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
                   SizedBox(height: 14.h),
                   _activityCard(lead),
                   SizedBox(height: 14.h),
+                  // §9.19: a converted lead keeps its forms, read-only (the
+                  // freeze, §7.4.3b); the server decides everything else.
+                  RecordFormsCard(
+                    record: (kind: 'lead', id: lead.id),
+                    canFill: !_conversionOf(lead).isConverted,
+                  ),
                   NotesThread(
                     author: ref.watch(noteAuthorProvider),
                     key: _notesKey,

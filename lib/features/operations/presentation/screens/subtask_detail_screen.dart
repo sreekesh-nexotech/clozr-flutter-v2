@@ -19,6 +19,7 @@ import '../../application/providers/ops_notes_providers.dart';
 import '../../application/providers/ops_subtasks_providers.dart';
 import '../../application/providers/ops_tasks_providers.dart';
 import '../../domain/entities/ops_task.dart';
+import '../../../record_forms/presentation/components/record_forms_card.dart';
 
 /// Subtask detail (#12). Reached by tapping a subtask row inside Task Detail.
 ///
@@ -148,6 +149,11 @@ class SubtaskDetailScreen extends ConsumerWidget {
                     ),
                     SizedBox(height: 14.h),
                     _partOfRow(context, task.subject),
+                    SizedBox(height: 14.h),
+                    RecordFormsCard(
+                      record: (kind: 'project_task', id: s.id),
+                      kinds: const ['checklist', 'form'],
+                    ),
                     NotesThread(
                       author: ref.watch(noteAuthorProvider),
                       notes: ref.watch(subtaskNotesProvider(notesKey)),

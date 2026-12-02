@@ -65,6 +65,7 @@ import '../components/ops_widgets.dart';
 import '../../application/project_task_groups.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../data/api/user_directory.dart';
+import '../../../record_forms/presentation/components/record_forms_card.dart';
 
 /// Project detail — summary card with a tappable status pill, a Details/Tasks/
 /// Files tab card, notes and an audit log.
@@ -214,6 +215,17 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
                       SizedBox(height: 14.h),
                       ProjectFinancialsCard(projectId: project.id),
                     ],
+                    // §9.19: the project's own forms; its customer's only for a
+                    // viewer the server lets read that customer (§9.19.9 — no
+                    // project → lead path, nothing outside the customer's scope).
+                    RecordFormsCard(record: (kind: 'project', id: project.id)),
+                    if (project.canViewCustomer == true &&
+                        (project.customerId ?? '').isNotEmpty)
+                      RecordFormsCard(
+                        record: (kind: 'customer', id: project.customerId!),
+                        readOnly: true,
+                        title: '${project.company ?? 'Customer'}’s forms',
+                      ),
                     _notes(project),
                     SizedBox(height: 14.h),
                     _auditLog(project, meta, mgr.name),

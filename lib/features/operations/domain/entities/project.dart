@@ -78,6 +78,11 @@ class Project extends Equatable {
   /// say, which gates nothing; the server still refuses per request.
   final bool? canManage;
 
+  /// `can_view_customer` (detail only, rulebook §3.6.10 / §9.19.9) — the
+  /// caller may read the linked customer (module read + record scope). Gates
+  /// the customer's forms block; null (list rows, older servers) shows none.
+  final bool? canViewCustomer;
+
   /// `quotation` — the linked quote's id (detail rows), empty when none.
   final String quotationId;
 
@@ -120,6 +125,7 @@ class Project extends Equatable {
     this.isArchived = false,
     required this.desc,
     this.canManage,
+    this.canViewCustomer,
     this.quotationId = '',
     this.archivedAt = '',
     this.taskCount,
@@ -160,6 +166,7 @@ class Project extends Equatable {
         method: method,
         desc: desc,
         canManage: canManage,
+        canViewCustomer: canViewCustomer,
         quotationId: quotationId,
         archivedAt: archivedAt,
         taskCount: taskCount,
