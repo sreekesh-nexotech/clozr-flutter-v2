@@ -54,6 +54,9 @@ dependencies:
   # the notes API accepts) for the File action.
   file_picker: ^8.1.7
 
+  # Channels (team chat): live events over the backend's /ws/team-chat/ socket.
+  web_socket_channel: ^3.0.1
+
   # Networking (per Technical_stack.md)
   dio: ^5.7.0
   pretty_dio_logger: ^1.4.0
