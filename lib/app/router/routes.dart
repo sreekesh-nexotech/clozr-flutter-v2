@@ -125,6 +125,11 @@ class Routes {
   static const messages = '/messages';
   static const chat = '/chat';
 
+  // Channels — team chat (backend `team_chat`); `?id=<conversation_id>`.
+  static const channels = '/channels';
+  static const channelChat = '/channels/chat';
+  static const channelDetails = '/channels/details';
+
   // Accounting (`docs-flutter/ACCOUNTING_FLUTTER_PLAN.md` §4)
   static const accHome = '/acc/home';
   static const accInvoices = '/acc/invoices';
@@ -215,6 +220,9 @@ class Routes {
     roles: RouteMeta(NavContext.crm, false),
     messages: RouteMeta(NavContext.crm, false),
     chat: RouteMeta(NavContext.crm, false),
+    channels: RouteMeta(NavContext.crm, false),
+    channelChat: RouteMeta(NavContext.crm, false),
+    channelDetails: RouteMeta(NavContext.crm, false),
     accHome: RouteMeta(NavContext.acc, true),
     accInvoices: RouteMeta(NavContext.acc, true),
     accNewInvoice: RouteMeta(NavContext.acc, false),

@@ -93,6 +93,9 @@ import '../../features/people/presentation/screens/teams_screen.dart';
 import '../../features/people/presentation/screens/roles_screen.dart';
 import '../../features/messages/presentation/screens/messages_screen.dart';
 import '../../features/messages/presentation/screens/chat_screen.dart';
+import '../../features/channels/presentation/screens/channels_screen.dart';
+import '../../features/channels/presentation/screens/conversation_screen.dart';
+import '../../features/channels/presentation/screens/conversation_details_screen.dart';
 // Accounting
 import '../../features/accounting/presentation/screens/acc_document_detail_screen.dart';
 import '../../features/accounting/presentation/screens/acc_document_print_screen.dart';
@@ -437,6 +440,17 @@ final GoRouter appRouter = GoRouter(
         _r(Routes.roles, const RolesScreen()),
         _push(Routes.messages, const MessagesScreen()),
         _push(Routes.chat, const ChatScreen()),
+        _push(Routes.channels, const ChannelsScreen()),
+        GoRoute(
+          path: Routes.channelChat,
+          builder: (context, state) => ConversationScreen(
+              conversationId: state.uri.queryParameters['id'] ?? ''),
+        ),
+        GoRoute(
+          path: Routes.channelDetails,
+          builder: (context, state) => ConversationDetailsScreen(
+              conversationId: state.uri.queryParameters['id'] ?? ''),
+        ),
         // Accounting (plan §4). Home is the landing for the Accountant /
         // Finance Viewer roles, whose grants are all `acc_*`.
         _r(Routes.accHome, const AccHomeScreen()),

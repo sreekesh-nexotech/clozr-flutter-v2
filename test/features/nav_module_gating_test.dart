@@ -62,10 +62,11 @@ void main() {
     final a = ModuleAccess.fromJson({
       'modules': {'payment': _perm('Payments')},
     });
-    // Training is plan-gated only (every user gets My Trainings), and
-    // Approvals is for everyone signed in (webapp `requires: 'signedIn'`), so
-    // those are the other entries a payments-only role still sees.
-    expect(_visible(a), ['approvals', 'crm', 'training']);
+    // Training and Channels are plan-gated only (every user gets My
+    // Trainings / team chat), and Approvals is for everyone signed in (webapp
+    // `requires: 'signedIn'`), so those are the other entries a payments-only
+    // role still sees.
+    expect(_visible(a), ['approvals', 'channels', 'crm', 'training']);
   });
 
   test('Training: learners see only My Trainings, course managers all four',

@@ -54,6 +54,16 @@ dependencies:
   # the notes API accepts) for the File action.
   file_picker: ^8.1.7
 
+  # Channels (team chat): live events over the backend's /ws/team-chat/ socket.
+  web_socket_channel: ^3.0.1
+  # Channels voice notes: record (m4a/aac) and play back.
+  record: ^5.1.2
+  # HELD: record_android 1.4.0+ reads `flutter.compileSdkVersion`, which the
+  # pinned Flutter 3.24.5 Gradle plugin does not expose (same wall as
+  # geolocator / sentry). 1.3.3 is the last with a fixed compileSdk 34.
+  record_android: 1.3.3
+  just_audio: ^0.9.42
+
   # Networking (per Technical_stack.md)
   dio: ^5.7.0
   pretty_dio_logger: ^1.4.0

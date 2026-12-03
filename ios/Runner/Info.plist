@@ -68,5 +68,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- Channels (team chat): recording a voice note. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Clozr uses the microphone to record voice notes you send in Channels.</string>
 </dict>
 </plist>

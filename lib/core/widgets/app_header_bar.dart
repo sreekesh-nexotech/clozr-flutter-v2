@@ -8,6 +8,7 @@ import '../../app/router/routes.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_text_styles.dart';
 import '../../features/auth/application/providers/auth_providers.dart';
+import '../../features/channels/application/providers/channels_providers.dart';
 import '../../features/messages/application/providers/messages_providers.dart';
 import '../../features/messages/application/whatsapp_gate.dart';
 import '../../features/notifications/application/providers/notifications_providers.dart';
@@ -53,6 +54,11 @@ class AppHeaderBar extends ConsumerWidget {
                 .fold<int>(0, (sum, c) => sum + c.unread);
     // The polled server count, as the webapp's bell; the loaded feed is the
     // fallback until the first answer lands.
+    // Channels (team chat) — separate from the WhatsApp inbox, as on web.
+    final channels = ref.watch(channelsEnabledProvider);
+    final channelsUnread = channels
+        ? ref.watch(channelsUnreadProvider.select((u) => u.unreadMessages))
+        : 0;
     final polled = ref.watch(notificationsUnreadCountProvider).valueOrNull;
     final unreadNotifs = hasUnread ??
         ((polled ?? ref.watch(notificationsProvider).unreadCount) > 0);
@@ -123,6 +129,16 @@ class AppHeaderBar extends ConsumerWidget {
                   },
                   badge: unreadChats > 0 ? '$unreadChats' : null,
                 ),
+              ),
+              SizedBox(width: 10.w),
+            ],
+            if (channels) ...[
+              _iconButton(
+                icon: PhosphorIconsRegular.hash,
+                onTap: () => context.push(Routes.channels),
+                badge: channelsUnread > 0
+                    ? (channelsUnread > 9 ? '9+' : '$channelsUnread')
+                    : null,
               ),
               SizedBox(width: 10.w),
             ],

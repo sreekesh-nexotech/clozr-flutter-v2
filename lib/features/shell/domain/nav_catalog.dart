@@ -74,6 +74,9 @@ const List<String> dashboardModuleKeys = [
 /// The Approvals entry's key — the drawer puts the pending count on it.
 const String approvalsNavKey = 'approvals';
 
+/// The Channels entry's key — the drawer puts the unread count on it.
+const String channelsNavKey = 'channels';
+
 const List<NavEntry> navCatalog = [
   NavEntry(
       key: 'dashboard',
@@ -91,6 +94,15 @@ const List<NavEntry> navCatalog = [
       label: 'Approvals',
       icon: PhosphorIconsRegular.sealCheck,
       path: Routes.approvals,
+      landing: false),
+  // Channels (team chat) — for everyone signed in on a plan with
+  // `team_chat`, as on the webapp (`requires: 'signedIn'`, not a module).
+  NavEntry(
+      key: channelsNavKey,
+      label: 'Channels',
+      icon: PhosphorIconsRegular.hash,
+      path: Routes.channels,
+      planFeature: 'team_chat',
       landing: false),
   NavEntry(
       key: 'crm',

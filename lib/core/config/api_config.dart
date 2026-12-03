@@ -60,4 +60,20 @@ class ApiConfig {
 
   /// Server page size ceiling is 200; the mobile lists load in pages of 50.
   static const int defaultPageSize = 50;
+
+  /// Origin of the Channels (team chat) WebSocket server, e.g.
+  /// `wss://chat.example.com`. Empty = the API origin with `https`→`wss`.
+  static const String teamChatWsBaseUrl =
+      String.fromEnvironment('TEAM_CHAT_WS_URL');
+
+  /// `wss://<host>/ws/team-chat/` — the token goes in the query string.
+  static String get teamChatWsUrl {
+    final origin = teamChatWsBaseUrl.isNotEmpty ? teamChatWsBaseUrl : baseUrl;
+    final uri = Uri.parse(origin);
+    final scheme = switch (uri.scheme) {
+      'https' || 'wss' => 'wss',
+      _ => 'ws',
+    };
+    return uri.replace(scheme: scheme, path: '/ws/team-chat/').toString();
+  }
 }

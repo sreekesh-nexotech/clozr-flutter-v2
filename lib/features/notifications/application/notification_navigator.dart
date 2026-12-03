@@ -60,6 +60,7 @@ Future<void> openNotificationTarget(
     'ticket' => '${Routes.ticketDetail}?id=${n.targetId}',
     'quote' => '${Routes.quoteDetail}?id=${n.targetId}',
     'project' => '${Routes.projectDetail}?id=${n.targetId}',
+    'team_chat' => '${Routes.channelChat}?id=${n.targetId}',
     'list' => listRouteFor(n.targetId),
     _ => null,
   };

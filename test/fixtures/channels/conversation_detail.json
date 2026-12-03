@@ -1,0 +1,12 @@
+{
+  "conversation_id": "7d1c0d1e-0000-4000-8000-000000000002", "kind": "group", "title": "sales-team",
+  "description": "Pipeline, follow-ups and quote approvals", "direct_peer": null,
+  "member_count": 2, "my_role": "admin", "retention_days": null,
+  "last_seq": 12, "last_read_seq": 10, "unread_count": 2, "unread_mentions": 0,
+  "muted_until": null, "last_message": null, "last_message_at": null,
+  "created_at": "2026-01-12T10:00:00+00:00",
+  "members": [
+    {"user_id": "u-me", "name": "Manoj Varma", "avatar": null, "designation": "Admin", "is_active": true, "role": "admin", "joined_at": "2026-01-12T10:00:00+00:00"},
+    {"user_id": "u-ex", "name": "Arjun Nair", "avatar": null, "designation": null, "is_active": false, "role": "member", "joined_at": "2026-01-13T10:00:00+00:00"}
+  ]
+}

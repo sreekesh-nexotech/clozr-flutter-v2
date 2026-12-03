@@ -440,4 +440,27 @@ class ApiEndpoints {
   static const ftVisitCheckIn = '$_ft/me/visits/check-in/';
   static const ftVisitCheckOut = '$_ft/me/visits/check-out/';
   static const ftSites = '$_ft/sites/';
+
+  // Channels — team chat (backend `team_chat`, docs/apis/team-chat.md). The
+  // live updates come over the WebSocket at `/ws/team-chat/` (not under
+  // `/api/v1`, see `ApiConfig.teamChatWsUrl`).
+  static const _tc = '/team-chat';
+  static const teamChatDirectory = '$_tc/directory/';
+  static const teamChatUnreadSummary = '$_tc/unread-summary/';
+  static const teamChatConversations = '$_tc/conversations/';
+  static const teamChatDirect = '$_tc/conversations/direct/';
+  static String teamChatConversation(String id) => '$_tc/conversations/$id/';
+  static String teamChatConversationAction(String id, String action) =>
+      '$_tc/conversations/$id/$action/';
+  static String teamChatMember(String id, String userId) =>
+      '$_tc/conversations/$id/members/$userId/';
+  static String teamChatMessages(String id) =>
+      '$_tc/conversations/$id/messages/';
+  static String teamChatMessage(String id) => '$_tc/messages/$id/';
+  static String teamChatReactions(String id) => '$_tc/messages/$id/reactions/';
+  static const teamChatAttachments = '$_tc/attachments/';
+  static String teamChatAttachmentUrl(String id) =>
+      '$_tc/attachments/$id/url/';
+  static const teamChatLinkTypes = '$_tc/link-types/';
+  static const teamChatLinkSearch = '$_tc/link-search/';
 }
