@@ -12,6 +12,12 @@ class AppConstants {
   static const String workspaceName = 'Kairali Interior Works';
   static const String brandName = 'Clozr';
 
+  /// Field tracking (attendance check-in). The screens are UI only — no
+  /// attendance API is wired yet — so their only entry point, the Home
+  /// check-in card, stays hidden until the backend lands. The routes remain
+  /// registered; flip this to bring the card back.
+  static const bool fieldTrackingEnabled = false;
+
   /// Header date shown on the CRM home — today's date, formatted the same way
   /// the dashboard header formats it ("Thu, 9 Jul"). Computed per read rather
   /// than held as a literal so it cannot go stale, and so a session that spans

@@ -4,6 +4,10 @@
 <dict>
 	<!-- Note attachments: shown when the user picks a photo to attach to a
 	     note. iOS rejects the app at review time without a usage string. -->
+	<!-- Document scan: shown when the user takes a photo of a document to
+	     fill or update a lead. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a document to fill in a lead.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose photos to attach to a note.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

@@ -34,6 +34,10 @@ import '../../../../app/router/routes.dart';
 import '../../application/providers/crm_catalog_providers.dart';
 import '../components/lead_lifecycle_sheets.dart';
 import '../../../../core/network/network_providers.dart';
+import '../../../document_scan/application/doc_scan_providers.dart';
+import '../../../document_scan/application/scan_prefill.dart';
+import '../../../document_scan/domain/doc_scan.dart';
+import '../../../document_scan/presentation/scan_document_sheet.dart';
 
 /// Add lead — a grouped form (Contact / Deal / Qualification / Schedule /
 /// Pipeline). Static submit validates name + phone, then toasts and pops.
@@ -87,6 +91,11 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
 
   /// Newer record version learned from a 412, used for the next save.
   String? _version;
+
+  /// The document scan applied to this form (Add only), kept for the save:
+  /// values for lead fields the form does not show, and the marker keys that
+  /// let the server log the scan on the lead and stamp consent (§5.8.6).
+  _ScanFill? _scan;
 
   /// Whether the record has been copied into the fields yet. One-shot, so a
   /// late-arriving detail fetch never overwrites what the user has typed.
@@ -292,6 +301,22 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
       ref.read(toastProvider.notifier).show('Nothing to save');
       return;
     }
+    // Scanned values for fields the form does not show go along too; whatever
+    // the form itself holds wins.
+    final scan = _scan;
+    if (scan != null && _editingId.isEmpty) {
+      final formCustom = fields['custom_fields'];
+      fields = {
+        ...scan.extraStandard,
+        ...fields,
+        if (scan.extraCustom.isNotEmpty)
+          'custom_fields': {
+            ...scan.extraCustom,
+            if (formCustom is Map) ...Map<String, dynamic>.from(formCustom),
+          },
+        ...scanMarkerKeys(scan.templateKey, scan.consent),
+      };
+    }
 
     // A Lost stage needs its reason (webapp: "Choose a lost reason." under the
     // status on Add lead) — asked here rather than letting the server refuse.
@@ -403,6 +428,150 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
                   : 'Could not create the lead.')
               : e.message));
     }
+  }
+
+  /// Scan a document and copy what was read into the form. Inputs the form
+  /// shows are filled (overwriting what was typed); the rest is kept for the
+  /// save. The person still reviews and saves the form as usual.
+  Future<void> _scanDocument() async {
+    if (_saving) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final outcome = await showScanDocumentSheet(context, forUpdate: false);
+    if (outcome == null || !mounted) return;
+    final form = _formKey.currentState;
+    if (form == null) return;
+    final result = outcome.result;
+    final prefill = toAddFormPrefill(result.fields, form.scanFieldNames);
+    final applied = form.applyScan(prefill.values);
+    // A value its input could not take (none in practice) is still saved.
+    final extraStandard = {...prefill.extraStandard};
+    final extraCustom = {...prefill.extraCustom};
+    for (final e in prefill.values.entries) {
+      if (applied.contains(e.key)) continue;
+      if (e.key.startsWith(kScanCustomPrefix)) {
+        extraCustom[e.key.substring(kScanCustomPrefix.length)] = e.value;
+      } else {
+        extraStandard[e.key] = e.value;
+      }
+    }
+    setState(() {
+      _scan = _ScanFill(
+        templateKey: result.templateKey,
+        templateName: result.templateName,
+        consent: outcome.consent,
+        extraStandard: extraStandard,
+        extraCustom: extraCustom,
+        items: scanSummaryItems(result.fields, prefill, applied, form.labelOf),
+        notFound: result.notFound,
+        // The summary lists its own hard-to-read values; drop the server's
+        // generic sentence about them.
+        warnings: [
+          for (final w in result.warnings)
+            if (!isGenericLowConfidenceWarning(w)) w,
+        ],
+      );
+    });
+    _scrollToTop();
+  }
+
+  /// "Have an ID card or bill? Scan it to fill this form." — and, after a
+  /// scan, what was read (webapp Add lead's scan strip).
+  Widget _scanStrip() {
+    final scan = _scan;
+    final muted = AppText.caption(color: AppColors.textCaption);
+    return Container(
+      margin: EdgeInsets.only(bottom: 14.h),
+      padding: EdgeInsets.all(12.r),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: AppColors.borderCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(top: 1.h),
+                child: Icon(PhosphorIconsRegular.scan,
+                    size: 18.sp, color: AppColors.textLabelAlt),
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: scan == null
+                    ? Text(
+                        'Have an ID card or bill? Scan it to fill this form.',
+                        style: AppText.body(color: AppColors.textSecondary))
+                    : Text.rich(TextSpan(children: [
+                        TextSpan(
+                            text:
+                                'Read from ${scan.templateName}: ${scan.items.length} value${scan.items.length == 1 ? '' : 's'}. ',
+                            style: AppText.bodyStrong()),
+                        TextSpan(
+                            text: 'Check them before saving.',
+                            style:
+                                AppText.body(color: AppColors.textSecondary)),
+                      ])),
+              ),
+            ],
+          ),
+          if (scan != null) ...[
+            SizedBox(height: 8.h),
+            for (final it in scan.items)
+              Padding(
+                padding: EdgeInsets.only(bottom: 4.h),
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: '${it.label}: ', style: muted),
+                  TextSpan(
+                      text: it.value,
+                      style: AppText.caption(color: AppColors.textPrimary)),
+                  if (!it.shown)
+                    TextSpan(
+                        text: ' (not on this form, saved with the lead)',
+                        style: muted),
+                  if (it.low)
+                    TextSpan(
+                        text: ' · hard to read, check it',
+                        style: AppText.caption(color: AppColors.warningDeep)),
+                ])),
+              ),
+            if (scan.notFound.isNotEmpty)
+              Text('Not found on the document: ${scan.notFound.join(', ')}.',
+                  style: muted),
+            for (final w in scan.warnings)
+              Padding(
+                padding: EdgeInsets.only(top: 4.h),
+                child: Text(w, style: muted),
+              ),
+          ],
+          SizedBox(height: 10.h),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _saving ? null : _scanDocument,
+            child: Container(
+              height: 40.h,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.blueCta,
+                borderRadius: BorderRadius.circular(10.r),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(PhosphorIconsBold.scan,
+                      size: 16.sp, color: AppColors.navy),
+                  SizedBox(width: 8.w),
+                  Text(scan == null ? 'Scan document' : 'Scan again',
+                      style: AppText.bodyStrong(color: AppColors.navy)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _scrollToTop() {
@@ -544,6 +713,12 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
                                   onOpenCustomer: (id) => _openFromNotice(
                                       '${Routes.customerDetail}?id=$id'),
                                 ),
+                              // Add only, and not once a warned create has
+                              // already saved the lead (webapp `!warned`).
+                              if (!editing &&
+                                  !(_dup != null && !_dupBlocked) &&
+                                  ref.watch(documentScanAvailableProvider))
+                                _scanStrip(),
                               FormSection(
                                 title: 'Lead',
                                 children: [
@@ -848,4 +1023,30 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
       ],
     );
   }
+}
+
+/// A document scan applied to the Add lead form — see `_scan`.
+class _ScanFill {
+  const _ScanFill({
+    required this.templateKey,
+    required this.templateName,
+    required this.consent,
+    required this.extraStandard,
+    required this.extraCustom,
+    required this.items,
+    required this.notFound,
+    required this.warnings,
+  });
+
+  final String templateKey;
+  final String templateName;
+  final bool consent;
+
+  /// Scanned values for lead fields the form does not show.
+  final Map<String, String> extraStandard;
+  final Map<String, String> extraCustom;
+
+  final List<ScanSummaryItem> items;
+  final List<String> notFound;
+  final List<String> warnings;
 }

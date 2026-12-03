@@ -128,8 +128,10 @@ class CrmHomeScreen extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(18.w, 14.h, 18.w, 120.h),
         children: [
-          _checkInCard(context, ref),
-          SizedBox(height: 16.h),
+          if (AppConstants.fieldTrackingEnabled) ...[
+            _checkInCard(context, ref),
+            SizedBox(height: 16.h),
+          ],
           _kpiGrid(context, ref),
           SizedBox(height: 16.h),
           _funnelCard(context, ref),
@@ -172,7 +174,7 @@ class CrmHomeScreen extends ConsumerWidget {
         return ListView(
           padding: EdgeInsets.fromLTRB(18.w, 14.h, 18.w, 0),
           children: [
-            _checkInCard(context, ref),
+            if (AppConstants.fieldTrackingEnabled) _checkInCard(context, ref),
             if (forbidden)
               const ErrorState(
                 icon: PhosphorIconsFill.lock,
@@ -194,8 +196,10 @@ class CrmHomeScreen extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(18.w, 14.h, 18.w, 120.h),
           children: [
-            _checkInCard(context, ref),
-            SizedBox(height: 16.h),
+            if (AppConstants.fieldTrackingEnabled) ...[
+              _checkInCard(context, ref),
+              SizedBox(height: 16.h),
+            ],
             _apiKpiGrid(context, ref, d.kpis),
             SizedBox(height: 16.h),
             _apiFunnelCard(context, ref, d.funnel),
@@ -224,7 +228,8 @@ class CrmHomeScreen extends ConsumerWidget {
 
   /// Attendance card (design `assets/checkin.png`). UI only for now: the
   /// button opens the one-time setup the first time, then My Attendance; no
-  /// attendance API is wired yet.
+  /// attendance API is wired yet. Shown only while
+  /// [AppConstants.fieldTrackingEnabled] is on.
   Widget _checkInCard(BuildContext context, WidgetRef ref) => CheckInCard(
         onPressed: () async {
           final done = await AttendanceSetupStore.isDone(attendanceUserId(ref));

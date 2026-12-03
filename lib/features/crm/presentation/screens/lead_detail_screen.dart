@@ -79,6 +79,9 @@ import '../sheets/add_task_sheet.dart';
 import '../sheets/log_call_sheet.dart';
 import 'crm_status_sheet.dart';
 import '../../../auth/presentation/components/permission_guard.dart';
+import '../../../document_scan/application/doc_scan_providers.dart';
+import '../../../document_scan/presentation/scan_diff_sheet.dart';
+import '../../../document_scan/presentation/scan_document_sheet.dart';
 import '../../application/providers/customers_providers.dart';
 import '../../application/providers/lead_lifecycle_providers.dart';
 import '../components/lead_lifecycle_sheets.dart';
@@ -357,6 +360,80 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
     context.push('${Routes.addLead}?id=${lead.id}');
   }
 
+  /// ⋯ › Update from document: scan, then confirm field by field (§5.8.7).
+  ///
+  /// The scan sheet reads the document; the compare sheet shows the lead's
+  /// current value beside each scanned one and saves only the ticked rows, in
+  /// one PATCH carrying the record's version, so a lead changed elsewhere in
+  /// the meantime is refused rather than overwritten.
+  Future<void> _updateFromDocument(Lead lead) async {
+    final block = _editBlock(lead);
+    if (block != null) {
+      ref.read(toastProvider.notifier).showError(block);
+      return;
+    }
+    final outcome =
+        await showScanDocumentSheet(context, forUpdate: true, leadId: lead.id);
+    if (outcome == null || !mounted) return;
+    // The compare is against the record as the server has it now, not the
+    // copy this screen may have been holding for a while.
+    ref.invalidate(leadRowProvider(lead.id));
+    final Map<String, dynamic>? row;
+    try {
+      row = await ref.read(leadRowProvider(lead.id).future);
+    } on Object {
+      if (mounted) {
+        ref
+            .read(toastProvider.notifier)
+            .showError('Could not load the lead. Try again.');
+      }
+      return;
+    }
+    if (row == null || !mounted) return;
+    final record = row;
+    await showScanDiffSheet(
+      context,
+      outcome: outcome,
+      row: record,
+      onConfirm: (patch) => _saveScanPatch(lead, patch, record),
+    );
+  }
+
+  /// Saves the ticked scan values. Null on success; otherwise the reason, for
+  /// the compare sheet to show beside the person's ticks.
+  Future<String?> _saveScanPatch(
+      Lead lead, Map<String, dynamic> patch, Map<String, dynamic> row) async {
+    if (patch.isEmpty) return 'Tick at least one value to update.';
+    final version = row['updated_at'];
+    try {
+      await ref.read(leadsRepositoryProvider).updateLead(lead.id, patch,
+          version: version is String && version.isNotEmpty ? version : null);
+    } on AppError catch (e) {
+      // Explained in the compare sheet — keep the shell's raw toast quiet.
+      ref.read(apiServiceProvider).handled(e);
+      if (e.statusCode == 412) {
+        ref.invalidate(leadRowProvider(lead.id));
+        ref.invalidate(leadDetailProvider(lead.id));
+        return 'This lead changed since you opened it. Close this, reload the lead and scan again.';
+      }
+      if (e.statusCode == 404) {
+        ref.invalidate(leadRowProvider(lead.id));
+        ref.invalidate(leadDetailProvider(lead.id));
+        ref.invalidate(leadsScopedProvider);
+        return 'This lead no longer exists.';
+      }
+      return e.bareMessage.isEmpty
+          ? 'Could not update the lead.'
+          : e.bareMessage;
+    }
+    if (!mounted) return null;
+    ref.invalidate(leadRowProvider(lead.id));
+    ref.invalidate(leadDetailProvider(lead.id));
+    ref.invalidate(leadsScopedProvider);
+    ref.read(toastProvider.notifier).show('Lead updated from the document');
+    return null;
+  }
+
   /// The record's conversion state. The list row behind [Lead] omits these
   /// keys, so they come from the raw record.
   LeadConversion _conversionOf(Lead lead) => LeadConversion.fromRow(
@@ -452,6 +529,16 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
                       : permissionCopy(PermVerb.update),
           onTap: () => _editLead(lead),
         ),
+        // Webapp ⋯ › Update from document (§5.8.7): the same lock as the
+        // fields themselves, and only where the plan has document scan.
+        if (ref.read(documentScanAvailableProvider))
+          MenuAction(
+            icon: PhosphorIconsRegular.scan,
+            label: 'Update from document',
+            enabled: _editBlock(lead) == null,
+            sublabel: _editBlock(lead),
+            onTap: () => _updateFromDocument(lead),
+          ),
         // Archive / Delete on the record itself (UI/UX audit #14).
         MenuAction(
           icon: PhosphorIconsRegular.archive,

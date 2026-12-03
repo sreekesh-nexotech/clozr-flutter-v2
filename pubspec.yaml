@@ -1,7 +1,7 @@
 name: clozrapp
 description: "Clozr — mobile-first B2B CRM. Presentation layer."
 publish_to: 'none'
-version: 1.0.2+24
+version: 1.0.2+25
 
 # NOTE: Technical_stack.md pins Flutter 3.24.5 / Dart 3.5.4. The generated
 # scaffold declared `sdk: ^3.11.0`; that constraint is lowered here to match
@@ -53,6 +53,10 @@ dependencies:
   # both: `FileType.image` for the Photo action, `FileType.custom` (the types
   # the notes API accepts) for the File action.
   file_picker: ^8.1.7
+
+  # The camera, for document scan ("Take photo" on the scan sheet). It opens
+  # the device's own camera app, so Android needs no CAMERA permission.
+  image_picker: ^1.1.2
 
   # Networking (per Technical_stack.md)
   dio: ^5.7.0

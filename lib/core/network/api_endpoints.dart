@@ -417,4 +417,9 @@ class ApiEndpoints {
   static const accTdsSummary = '$_acc/reports/tds-summary/';
   static String accProjectFinancials(String id) =>
       '$_acc/reports/project-financials/$id/';
+
+  // ── Document scan (rulebook §5.8; backend `docs/working/document-scan.md`) ──
+  static const docScanTemplates = '/doc-scan/templates/';
+  static const docScans = '/doc-scan/scans/';
+  static String docScan(String id) => '/doc-scan/scans/$id/';
 }

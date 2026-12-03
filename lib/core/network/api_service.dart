@@ -267,8 +267,19 @@ class ApiService {
       _run(() => _dio.delete<dynamic>(path, data: body), quiet: quiet);
 
   /// Multipart upload (attachments, call recordings).
-  Future<dynamic> postForm(String path, FormData form) =>
-      _run(() => _dio.post<dynamic>(path, data: form));
+  ///
+  /// [timeout] widens the send / receive window for one upload — a 10 MB
+  /// photo on a slow connection outlasts the 30 s default. [quiet] keeps a
+  /// refusal off [failures] when the caller shows it in place.
+  Future<dynamic> postForm(String path, FormData form,
+          {Duration? timeout, bool quiet = false}) =>
+      _run(
+          () => _dio.post<dynamic>(path,
+              data: form,
+              options: timeout == null
+                  ? null
+                  : Options(sendTimeout: timeout, receiveTimeout: timeout)),
+          quiet: quiet);
 
   /// Authenticated binary download (the WhatsApp media proxy and similar) —
   /// separate from [_run] because a caller here needs the response headers

@@ -423,6 +423,59 @@ class LeadSchemaFormState extends ConsumerState<LeadSchemaForm> {
   /// picked label, `due_date` the ISO date).
   String valueOf(String name) => _controller(name).text;
 
+  // ── document scan (rulebook §5.8.6) ──
+
+  /// Whether a scanned value can be dropped into this column's input: the
+  /// text, date, phone and state boxes. Record pickers (owner, status,
+  /// products, …) and Yes/No fields are never scan targets.
+  bool _scanFillable(ViewColumn c) =>
+      !c.isChoice && c.type != 'boolean' && !_isProducts(c) && !_isOwner(c);
+
+  /// The inputs a document scan may fill, by form field name
+  /// (`custom_fields.x` for a custom field).
+  Set<String> get scanFieldNames => {
+        for (final c in _columns)
+          if (_scanFillable(c)) c.name,
+      };
+
+  /// The label this form shows for [name]; the name itself when it has no
+  /// such input.
+  String labelOf(String name) =>
+      _columns.where((c) => c.name == name).firstOrNull?.label ?? name;
+
+  /// Copies scanned [values] (keyed by form field name) into their inputs,
+  /// overwriting what was typed — the person still reviews and saves the form
+  /// as usual. Returns the names actually filled; anything else is the
+  /// caller's to send along with the save.
+  ///
+  /// A scan reads a phone as bare national digits, so a phone box takes the
+  /// last ten under the India dial code.
+  Set<String> applyScan(Map<String, String> values) {
+    final applied = <String>{};
+    setState(() {
+      for (final c in _columns) {
+        final value = values[c.name]?.trim();
+        if (value == null || value.isEmpty || !_scanFillable(c)) continue;
+        if (_isPhoneColumn(c)) {
+          final digits = value.replaceAll(RegExp(r'\D'), '');
+          if (digits.length < 10) continue;
+          final phone = _phoneController(c.name);
+          phone.iso2 = 'IN';
+          phone.dialCode = '+91';
+          phone.digits.text = digits.substring(digits.length - 10);
+          // A scanned WhatsApp number is its own value, not the mirror.
+          if (c.name == 'whatsapp_no') _whatsappSame = false;
+        } else {
+          _controller(c.name).text = value;
+        }
+        _errors.remove(c.name);
+        applied.add(c.name);
+      }
+    });
+    if (applied.isNotEmpty) widget.onValueChanged?.call();
+    return applied;
+  }
+
   /// Whether any server error key landed under an input.
   bool hasInlineError(String key) =>
       _errors.containsKey(key) ||
