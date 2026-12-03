@@ -64,6 +64,7 @@ import '../../features/attendance/presentation/attendance_history_screen.dart';
 import '../../features/attendance/presentation/attendance_intro_screen.dart';
 import '../../features/attendance/presentation/attendance_location_screen.dart';
 import '../../features/attendance/presentation/attendance_reminder_screen.dart';
+import '../../features/attendance/presentation/nearby_places_screen.dart';
 import '../../features/attendance/presentation/my_attendance_screen.dart';
 import '../../features/onboarding/presentation/product_tours_screen.dart';
 import '../../features/onboarding/presentation/tour_popup_observer.dart';
@@ -409,6 +410,7 @@ final GoRouter appRouter = GoRouter(
         _push(Routes.myAttendance, const MyAttendanceScreen()),
         _push(Routes.attendanceHistory, const AttendanceHistoryScreen()),
         _push(Routes.attendanceDay, const AttendanceDayScreen()),
+        _push(Routes.nearbyPlaces, const NearbyPlacesScreen()),
         _r(Routes.rewards, const RewardsScreen()),
         // Unified Approvals. Webapp: no module guard — anyone may have
         // requests of their own, and the server scopes every row; what a

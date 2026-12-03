@@ -108,6 +108,10 @@ class Routes {
 
   /// One day of attendance history; takes `?date=yyyy-mm-dd`.
   static const attendanceDay = '/attendance/day';
+
+  /// Field Pulse: field sites and pinned leads near the member, to check in
+  /// at.
+  static const nearbyPlaces = '/attendance/nearby';
   static const rewards = '/rewards';
 
   /// Unified Approvals (`docs-flutter/APPROVALS_FLUTTER_ROUTEMAP.md`). Takes
@@ -201,6 +205,7 @@ class Routes {
     myAttendance: RouteMeta(NavContext.crm, false),
     attendanceHistory: RouteMeta(NavContext.crm, false),
     attendanceDay: RouteMeta(NavContext.crm, false),
+    nearbyPlaces: RouteMeta(NavContext.crm, false),
     rewards: RouteMeta(NavContext.crm, false),
     approvals: RouteMeta(NavContext.crm, false),
     approvalDetail: RouteMeta(NavContext.crm, false),

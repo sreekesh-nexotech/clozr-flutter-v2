@@ -94,6 +94,7 @@ import '../../../../core/utils/money_format.dart';
 import '../components/whatsapp_draft_sheet.dart';
 import '../../../messages/domain/entities/conversation.dart' show waDigits;
 import '../../../../core/network/network_providers.dart';
+import '../../../attendance/presentation/components/lead_location_card.dart';
 import '../../../record_forms/presentation/components/record_forms_card.dart';
 
 /// Lead detail — profile card, lead-score/AI card, information card with
@@ -1040,6 +1041,18 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
                       margin: EdgeInsets.only(bottom: 14.h)),
                   _infoCard(lead),
                   ..._dealSections(lead),
+                  // Field Pulse: the lead's location pin and visit check-in.
+                  LeadLocationCard(
+                    leadId: lead.id,
+                    leadName: lead.name,
+                    row: ref.watch(leadRowProvider(lead.id)).valueOrNull,
+                    canEdit: !_conversionOf(lead).isConverted &&
+                        lead.status != 'won' &&
+                        hasPermission(ref, 'lead', PermVerb.update),
+                    onSavePin: (lat, lng) => _patchLead(
+                        lead, {'latitude': lat, 'longitude': lng},
+                        success: 'Location pinned'),
+                  ),
                   SizedBox(height: 14.h),
                   _activityCard(lead),
                   // §9.19: a converted lead keeps its forms, read-only (the

@@ -1,6 +1,10 @@
 import 'package:clozrapp/core/network/app_error.dart';
 import 'package:clozrapp/features/attendance/application/field_tracking_rules.dart';
 import 'package:clozrapp/features/attendance/domain/entities/field_tracking.dart';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:clozrapp/features/attendance/infrastructure/data_sources/remote/field_tracking_remote_ds.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 AppError _err(int status, String message,
@@ -124,5 +128,64 @@ void main() {
             open: null,
             now: read.add(const Duration(minutes: 5))),
         const Duration(hours: 2));
+  });
+
+  group('sessions from the day timeline', () {
+    final day = FieldTrackingRemoteDataSource.mapDay(jsonDecode(
+            File('test/fixtures/field_tracking/day.json').readAsStringSync())
+        as Map<String, dynamic>);
+
+    test('pairs check-in / check-out by session, oldest first', () {
+      final rows = sessionsOf(day);
+      expect(rows.length, 2);
+      expect(rows.first.start, DateTime.utc(2026, 11, 12, 3, 53));
+      expect(rows.first.end, DateTime.utc(2026, 11, 12, 7, 47));
+      expect(rows.first.inPlace, 'Near Kakkanad');
+      expect(rows.first.outPlace, 'Near Kaloor');
+      expect(rows.last.ongoing, isFalse);
+    });
+
+    test('place line', () {
+      final rows = sessionsOf(day);
+      expect(sessionPlaces(rows.first), 'In near Kakkanad · out near Kaloor');
+      final open = SessionRow(
+          sessionId: 's', start: DateTime.utc(2026), inPlace: 'Near Palarivattom');
+      expect(sessionPlaces(open, livePlace: 'Near Kakkanad'),
+          'In near Palarivattom · now near Kakkanad');
+      final auto = SessionRow(
+          sessionId: 's',
+          start: DateTime.utc(2026),
+          end: DateTime.utc(2026, 1, 1, 1),
+          endReason: 'auto_business_hours');
+      expect(sessionPlaces(auto), 'Checked in · auto checked out');
+    });
+
+    test('an open session has no end', () {
+      final open = FieldTrackingRemoteDataSource.mapDay({
+        'timeline': [
+          {
+            'type': 'check_in',
+            'at': '2026-11-13T08:22:00Z',
+            'session_id': 's-9',
+            'place': ''
+          }
+        ]
+      });
+      final rows = sessionsOf(open);
+      expect(rows.single.ongoing, isTrue);
+      expect(sessionPlaces(rows.single), 'Checked in');
+    });
+  });
+
+  test('working hours text', () {
+    expect(workingDaysText([1, 2, 3, 4, 5, 6]), 'Mon–Sat');
+    expect(workingDaysText([0, 1, 2, 3, 4, 5, 6]), 'Every day');
+    expect(workingDaysText([1, 3, 5]), 'Mon, Wed, Fri');
+    expect(
+        workingHoursText(const TrackingContext(
+            restricted: true, startMinutes: 570, endMinutes: 1110)),
+        '9:30 AM – 6:30 PM · Mon–Sat');
+    expect(workingHoursText(const TrackingContext()), 'No fixed hours');
+    expect(shortDate(DateTime(2026, 11, 13)), 'Fri, 13 Nov');
   });
 }

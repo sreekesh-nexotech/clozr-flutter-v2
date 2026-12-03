@@ -12,15 +12,26 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/network/app_error.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/error_state.dart';
 import '../../shell/application/providers/shell_providers.dart';
-import '../application/attendance_day_controller.dart';
+import '../application/field_tracking_rules.dart';
+import '../application/providers/field_tracking_providers.dart';
+import '../application/tracking_controller.dart';
+import '../domain/entities/field_tracking.dart';
+import '../infrastructure/location/location_service.dart';
+import '../infrastructure/location/tracking_engine.dart';
+import 'attendance_actions.dart';
+import 'components/field_map.dart';
 
-/// My Attendance — designs `myattend.png` (not checked in), `swipein.png`
-/// (checked in), `checkout.png` (confirm sheet) and `swipeout.png` (checked
-/// out). UI only: swiping records times in memory via
-/// [attendanceDayProvider]; the place name and working hours are fixed
-/// placeholders, and no location is read or sent.
+/// My Attendance (designs M3 "Checked in" and M4 "Check-out sheet"): the live
+/// session timer, swipe to check in / out, today's details, sessions and
+/// route, the place the member is checked in at, and tracking diagnostics.
+///
+/// State comes from the server: `me/status/` (open session and visit) via
+/// [trackingControllerProvider] and `me/day/` (sessions, route, last seen)
+/// via [myDayProvider].
 class MyAttendanceScreen extends ConsumerStatefulWidget {
   const MyAttendanceScreen({super.key});
 
@@ -28,54 +39,25 @@ class MyAttendanceScreen extends ConsumerStatefulWidget {
   ConsumerState<MyAttendanceScreen> createState() => _MyAttendanceScreenState();
 }
 
-// Placeholders until attendance settings / location are wired.
-const _hours = '9:30 AM – 6:30 PM · Mon-Sat';
-const _place = 'Near Edappally, Kochi';
-const _placeShort = 'Near Edappally';
-
-const _green = Color(0xFF3E8E4A);
-const _greenTint = Color(0xFFE8F3EA);
-const _blue = Color(0xFF1D4ED8);
+const _green = Color(0xFF1B9C5D);
+const _greenTint = Color(0xFFE7F4EC);
+const _blue = Color(0xFF1250D7);
+const _blueTint = Color(0xFFE9F0FF);
+const _amber = Color(0xFFB4690E);
+const _amberTint = Color(0xFFFDF2E6);
 const _grey = Color(0xFF9CA0A8);
-
-String _today() {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
-  final d = DateTime.now();
-  return '${days[d.weekday - 1]}, ${d.day} ${months[d.month - 1]}';
-}
-
-/// "9:22 AM" — the designs use 12-hour time here.
-String _clock(DateTime t) {
-  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-  final m = t.minute.toString().padLeft(2, '0');
-  return '$h:$m ${t.hour < 12 ? 'AM' : 'PM'}';
-}
-
-/// "0h 03m".
-String _hm(Duration d) =>
-    '${d.inHours}h ${(d.inMinutes % 60).toString().padLeft(2, '0')}m';
-
-/// "00:03:36".
-String _hms(Duration d) {
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
-}
 
 class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
   Timer? _tick;
+  bool _busy = false;
 
   @override
   void initState() {
     super.initState();
     // Repaint every second so the timer and "x min ago" stay live.
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && ref.read(attendanceDayProvider).checkedIn) {
-        setState(() {});
-      }
+      final s = ref.read(trackingControllerProvider).valueOrNull;
+      if (mounted && (s?.checkedIn ?? false)) setState(() {});
     });
   }
 
@@ -85,18 +67,43 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
     super.dispose();
   }
 
-  Future<void> _confirmCheckOut() async {
+  Future<void> _refresh() async {
+    await ref.read(trackingControllerProvider.notifier).refresh();
+    ref.invalidate(myDayProvider(''));
+    await ref.read(trackingEngineProvider).flush();
+  }
+
+  Future<void> _checkIn() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await performCheckIn(context, ref);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmCheckOut(TrackingStatus status, DayDetail? day) async {
     final ok = await showClozrSheet<bool>(
       context: context,
-      builder: (_) => _CheckOutSheet(day: ref.read(attendanceDayProvider)),
+      builder: (_) => CheckOutSheet(status: status, day: day),
     );
-    if (ok == true) ref.read(attendanceDayProvider.notifier).checkOut();
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await performCheckOut(ref);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final day = ref.watch(attendanceDayProvider);
-    final now = DateTime.now();
+    final status = ref.watch(trackingControllerProvider);
+    final day = ref.watch(myDayProvider('')).valueOrNull;
+    final diag = ref.watch(_diagnosticsProvider);
+    final now = DateTime.now().toUtc();
+
     return Scaffold(
       backgroundColor: AppColors.bgScreen,
       body: SafeArea(
@@ -104,19 +111,39 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
           children: [
             _header(context),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 24.h),
-                children: [
-                  _statusCard(day, now),
-                  SizedBox(height: 14.h),
-                  _detailsCard(day, now),
-                  SizedBox(height: 14.h),
-                  _sessionsCard(day, now),
-                  SizedBox(height: 14.h),
-                  _routeCard(day),
-                  SizedBox(height: 14.h),
-                  _TrackingDetails(day: day),
-                ],
+              child: status.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => ErrorState.forError(
+                    e is AppError
+                        ? e
+                        : const AppError(
+                            type: AppErrorType.unknown,
+                            message: 'Something went wrong. Please try again.'),
+                    onRetry: _refresh),
+                data: (s) {
+                  if (!s.trackingEnabled) return _notTracked();
+                  return RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 24.h),
+                      children: [
+                        _statusCard(s, day, diag, now),
+                        if (s.checkedIn) ...[
+                          SizedBox(height: 14.h),
+                          _placeCard(s, now),
+                        ],
+                        SizedBox(height: 14.h),
+                        _detailsCard(s, day, diag, now),
+                        SizedBox(height: 14.h),
+                        _sessionsCard(s, day, now),
+                        SizedBox(height: 14.h),
+                        _routeCard(s, day, diag),
+                        SizedBox(height: 14.h),
+                        _TrackingDetails(diag: diag, status: s),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -124,6 +151,29 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
       ),
     );
   }
+
+  Widget _notTracked() => ListView(
+        padding: EdgeInsets.all(24.r),
+        children: [
+          SizedBox(height: 40.h),
+          Icon(PhosphorIconsRegular.mapPinLine,
+              size: 36.r, color: AppColors.textPlaceholder),
+          SizedBox(height: 12.h),
+          Text('Attendance is not on for your role',
+              textAlign: TextAlign.center,
+              style: AppText.custom(
+                  size: 17,
+                  weight: FontWeight.w700,
+                  color: AppColors.textPrimary)),
+          SizedBox(height: 6.h),
+          Text('Ask your admin to enable Field Tracking on your role.',
+              textAlign: TextAlign.center,
+              style: AppText.custom(
+                  size: 13.5,
+                  weight: FontWeight.w500,
+                  color: AppColors.textMuted)),
+        ],
+      );
 
   // ── Header ──
   Widget _header(BuildContext context) => Container(
@@ -142,12 +192,12 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
               width: 40.r,
               height: 40.r,
               decoration: BoxDecoration(
-                color: const Color(0xFFEEF0F5),
+                color: _blueTint,
                 borderRadius: BorderRadius.circular(11.r),
               ),
               alignment: Alignment.center,
-              child: Icon(PhosphorIconsFill.mapPin,
-                  size: 20.r, color: AppColors.navy),
+              child:
+                  Icon(PhosphorIconsRegular.mapPin, size: 20.r, color: _blue),
             ),
             SizedBox(width: 12.w),
             Expanded(
@@ -161,7 +211,7 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
                           weight: FontWeight.w800,
                           color: AppColors.textPrimary,
                           letterSpacing: -0.2)),
-                  Text('Today · ${_today()}',
+                  Text('Today · ${shortDate(DateTime.now())}',
                       style: AppText.custom(
                           size: 12.5,
                           weight: FontWeight.w500,
@@ -169,35 +219,49 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
                 ],
               ),
             ),
-            Material(
-              color: AppColors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                side: const BorderSide(color: AppColors.borderCard),
-              ),
-              child: InkWell(
-                onTap: () => context.push(Routes.attendanceHistory),
-                customBorder: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.r)),
-                child: SizedBox(
-                  width: 40.r,
-                  height: 40.r,
-                  child: Icon(PhosphorIconsRegular.clockCounterClockwise,
-                      size: 20.r, color: AppColors.textPrimary),
-                ),
-              ),
-            ),
+            _squareButton(
+                PhosphorIconsRegular.clockCounterClockwise,
+                'Attendance history',
+                () => context.push(Routes.attendanceHistory)),
           ],
         ),
       );
 
+  Widget _squareButton(IconData icon, String tip, VoidCallback onTap) =>
+      Material(
+        color: AppColors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12.r),
+          side: const BorderSide(color: AppColors.borderCard),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          customBorder:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
+          child: Tooltip(
+            message: tip,
+            child: SizedBox(
+              width: 40.r,
+              height: 40.r,
+              child: Icon(icon, size: 20.r, color: AppColors.textPrimary),
+            ),
+          ),
+        ),
+      );
+
+  bool _sharingOn(TrackingStatus s, TrackingDiagnostics d) =>
+      s.checkedIn && (d.access?.granted ?? true);
+
   // ── Status card ──
-  Widget _statusCard(AttendanceDay day, DateTime now) {
-    final inNow = day.checkedIn;
-    final last = day.last;
-    final title = inNow
+  Widget _statusCard(
+      TrackingStatus s, DayDetail? day, TrackingDiagnostics d, DateTime now) {
+    final open = s.openSession;
+    final sessions = day == null ? const <SessionRow>[] : sessionsOf(day);
+    final checkedOut = open == null && sessions.isNotEmpty;
+    final title = open != null
         ? 'Checked in'
-        : (last == null ? 'Not checked in' : 'Checked out');
+        : (checkedOut ? 'Checked out' : 'Not checked in');
+    final ctx = ref.watch(trackingContextProvider).valueOrNull;
 
     return _card(
       child: Column(
@@ -213,62 +277,64 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
                         color: AppColors.textPrimary,
                         letterSpacing: -0.3)),
               ),
-              _sharingChip(inNow),
+              if (open != null) _sharingChip(_sharingOn(s, d)),
             ],
           ),
-          if (last == null) ...[
-            SizedBox(height: 4.h),
-            Text('Working hours $_hours',
-                style: AppText.custom(
-                    size: 13,
-                    weight: FontWeight.w500,
-                    color: AppColors.textMuted)),
-          ] else ...[
-            SizedBox(height: 6.h),
-            Text(_hms(day.total(now)),
+          if (open != null) ...[
+            SizedBox(height: 2.h),
+            Text(formatTimer(open.length(now)),
                 style: AppText.custom(
                     size: 40,
                     weight: FontWeight.w800,
                     color: AppColors.textPrimary,
                     letterSpacing: -0.5,
                     height: 1.1)),
-            Text('Hours today',
+            Text(
+                'This session · since ${clockText(open.checkedInAt.toLocal())}',
                 style: AppText.custom(
                     size: 12.5,
                     weight: FontWeight.w500,
-                    color: AppColors.textPlaceholder)),
-            SizedBox(height: 6.h),
-            if (inNow)
-              Row(children: [
-                Icon(PhosphorIconsFill.checkCircle, size: 16.r, color: _green),
-                SizedBox(width: 6.w),
-                Expanded(
-                  child: Text('Checked in at ${_clock(last.start)} · $_place',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.custom(
-                          size: 13.5, weight: FontWeight.w600, color: _green)),
-                ),
-              ])
-            else
-              Text('Checked out at ${_clock(last.end!)} · $_placeShort',
-                  style: AppText.custom(
-                      size: 13.5,
-                      weight: FontWeight.w500,
-                      color: AppColors.textMuted)),
+                    color: AppColors.textMuted)),
+          ] else if (checkedOut) ...[
+            SizedBox(height: 4.h),
+            Text(
+                'Checked out at ${clockText(sessions.last.end!.toLocal())}'
+                '${sessions.last.outPlace.isEmpty ? '' : ' · ${sessions.last.outPlace}'}',
+                style: AppText.custom(
+                    size: 13.5,
+                    weight: FontWeight.w500,
+                    color: AppColors.textMuted)),
+          ] else ...[
+            SizedBox(height: 4.h),
+            Text(
+                ctx == null
+                    ? 'Check in when you start work.'
+                    : 'Working hours ${workingHoursText(ctx)}',
+                style: AppText.custom(
+                    size: 13,
+                    weight: FontWeight.w500,
+                    color: AppColors.textMuted)),
           ],
           SizedBox(height: 16.h),
-          SwipeToConfirm(
-            // A new key per state so the thumb starts at the left again.
-            key: ValueKey(inNow),
-            label: inNow ? 'Swipe to check out' : 'Swipe to check in',
-            icon: inNow
-                ? PhosphorIconsRegular.signOut
-                : PhosphorIconsRegular.arrowRight,
-            onConfirmed: inNow
-                ? _confirmCheckOut
-                : () => ref.read(attendanceDayProvider.notifier).checkIn(),
-          ),
+          if (_busy)
+            Container(
+              height: 58.h,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEF0F5),
+                borderRadius: BorderRadius.circular(16.r),
+              ),
+              child: busySpinner(color: AppColors.navy),
+            )
+          else
+            SwipeToConfirm(
+              // A new key per state so the thumb starts at the left again.
+              key: ValueKey(open != null),
+              label: open != null ? 'Swipe to check out' : 'Swipe to check in',
+              icon: PhosphorIconsRegular.arrowRight,
+              onConfirmed:
+                  open != null ? () => _confirmCheckOut(s, day) : _checkIn,
+            ),
         ],
       ),
     );
@@ -277,43 +343,162 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
   Widget _sharingChip(bool on) => Container(
         padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
         decoration: BoxDecoration(
-          color: on ? _greenTint : AppColors.bgChipGrey,
-          borderRadius: BorderRadius.circular(8.r),
+          color: on ? _greenTint : _amberTint,
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _dot(on ? _green : _grey),
+            _dot(on ? _green : _amber),
             SizedBox(width: 6.w),
-            Text(on ? 'Sharing on' : 'Sharing off',
+            Text(on ? 'Location on' : 'Location off',
                 style: AppText.custom(
                     size: 12,
                     weight: FontWeight.w600,
-                    color: on ? _green : AppColors.textLabel)),
+                    color: on ? _green : _amber)),
           ],
         ),
       );
 
+  // ── The place the member is at / Nearby places ──
+  Widget _placeCard(TrackingStatus s, DateTime now) {
+    final v = s.openVisit;
+    if (v == null) {
+      return _card(
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18.r),
+          onTap: () => context.push(Routes.nearbyPlaces),
+          child: Padding(
+            padding: EdgeInsets.all(16.r),
+            child: Row(children: [
+              Container(
+                width: 38.r,
+                height: 38.r,
+                decoration: BoxDecoration(
+                    color: _blueTint,
+                    borderRadius: BorderRadius.circular(10.r)),
+                child:
+                    Icon(PhosphorIconsRegular.flag, size: 19.r, color: _blue),
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Check in at a place',
+                        style: AppText.custom(
+                            size: 15,
+                            weight: FontWeight.w700,
+                            color: AppColors.textPrimary)),
+                    Text('Field sites and leads near you',
+                        style: AppText.custom(
+                            size: 12.5,
+                            weight: FontWeight.w500,
+                            color: AppColors.textMuted)),
+                  ],
+                ),
+              ),
+              Icon(PhosphorIconsRegular.caretRight,
+                  size: 18.r, color: AppColors.textMuted),
+            ]),
+          ),
+        ),
+      );
+    }
+    return _card(
+      child: Row(children: [
+        Container(
+          width: 38.r,
+          height: 38.r,
+          decoration: BoxDecoration(
+              color: _blueTint, borderRadius: BorderRadius.circular(10.r)),
+          child: Icon(
+              v.isLead
+                  ? PhosphorIconsRegular.user
+                  : PhosphorIconsRegular.buildings,
+              size: 19.r,
+              color: _blue),
+        ),
+        SizedBox(width: 12.w),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('At ${v.targetName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.custom(
+                      size: 15,
+                      weight: FontWeight.w700,
+                      color: AppColors.textPrimary)),
+              Text(
+                  '${v.isLead ? 'Lead' : 'Site'} · since '
+                  '${clockText(v.checkedInAt.toLocal())} · '
+                  '${formatHoursMinutes(now.difference(v.checkedInAt))}',
+                  style: AppText.custom(
+                      size: 12.5,
+                      weight: FontWeight.w500,
+                      color: AppColors.textMuted)),
+            ],
+          ),
+        ),
+        OutlinedButton(
+          onPressed: _busy
+              ? null
+              : () async {
+                  setState(() => _busy = true);
+                  try {
+                    await performVisitCheckOut(ref);
+                  } finally {
+                    if (mounted) setState(() => _busy = false);
+                  }
+                },
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: AppColors.borderInput),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10.r)),
+          ),
+          child: Text('Leave',
+              style: AppText.custom(
+                  size: 13.5,
+                  weight: FontWeight.w700,
+                  color: AppColors.textPrimary)),
+        ),
+      ]),
+    );
+  }
+
   // ── Details card ──
-  Widget _detailsCard(AttendanceDay day, DateTime now) {
-    final inNow = day.checkedIn;
-    final last = day.last;
+  Widget _detailsCard(
+      TrackingStatus s, DayDetail? day, TrackingDiagnostics d, DateTime now) {
+    final open = s.openSession;
+    final sessions = day == null ? const <SessionRow>[] : sessionsOf(day);
     TextStyle strong() => AppText.custom(
         size: 14, weight: FontWeight.w600, color: AppColors.textPrimary);
 
-    final attendance = inNow
-        ? 'Checked in at ${_clock(last!.start)}'
-        : (last == null
+    final attendance = open != null
+        ? 'Checked in at ${clockText(open.checkedInAt.toLocal())}'
+        : (sessions.isEmpty || sessions.last.end == null
             ? 'Not checked in'
-            : 'Checked out at ${_clock(last.end!)}');
+            : 'Checked out at ${clockText(sessions.last.end!.toLocal())}');
 
-    // Points every 5 minutes: "just now" right after one, else minutes since.
-    String updated() {
-      final m = now.difference(last!.start).inMinutes % 5;
-      return m == 0 ? 'just now' : '$m min ago';
-    }
+    final on = _sharingOn(s, d);
+    final seen = day?.lastSeen;
+    // The phone's own last fix is newer than the server's reading.
+    final fixAt = d.lastFix?.recordedAt;
+    final updatedAt = [seen?.at, fixAt]
+        .whereType<DateTime>()
+        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    final place = placeLabel(seen?.place ?? open?.checkInPlace ?? '');
 
-    final n = day.sessions.length;
+    final total = totalToday(
+        dayHoursSeconds: day?.hoursSeconds ?? 0,
+        generatedAt: day?.generatedAt,
+        open: open,
+        now: now);
+    final n = sessions.isEmpty ? (open == null ? 0 : 1) : sessions.length;
+
     return _card(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 2.h),
       child: Column(
@@ -322,27 +507,37 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
           _row(
             'Location sharing',
             Row(mainAxisSize: MainAxisSize.min, children: [
-              _dot(inNow ? _green : _grey, 8),
+              _dot(on ? _green : _grey, 8),
               SizedBox(width: 8.w),
-              Text(inNow ? 'On' : 'Off',
+              Text(on ? 'On' : 'Off',
                   style: AppText.custom(
                       size: 14,
-                      weight: FontWeight.w500,
-                      color: inNow ? _green : AppColors.textMuted)),
+                      weight: FontWeight.w600,
+                      color: on ? _green : AppColors.textMuted)),
             ]),
           ),
-          inNow
+          open != null
               ? _row(
                   'Current location',
-                  Text('$_place · updated ${updated()}',
-                      textAlign: TextAlign.right, style: strong()),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(place, textAlign: TextAlign.right, style: strong()),
+                      if (updatedAt != null)
+                        Text(updatedAgo(updatedAt, now),
+                            style: AppText.custom(
+                                size: 12,
+                                weight: FontWeight.w500,
+                                color: AppColors.textPlaceholder)),
+                    ],
+                  ),
                   wrap: true)
               : _row('Current location',
                   Text('Not shared while checked out', style: strong())),
           _row(
               'Hours today',
               Text(
-                  '${_hm(day.total(now))} · $n ${n == 1 ? 'session' : 'sessions'}',
+                  '${formatHoursMinutes(total)} · $n ${n == 1 ? 'session' : 'sessions'}',
                   style: strong()),
               last: true),
         ],
@@ -362,6 +557,7 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
               : const Border(bottom: BorderSide(color: AppColors.borderLight)),
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
                 style: AppText.custom(
@@ -385,66 +581,9 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
       );
 
   // ── Sessions ──
-  Widget _sessionsCard(AttendanceDay day, DateTime now) {
-    Widget session(AttendanceSession s, bool last) => Container(
-          padding: EdgeInsets.symmetric(vertical: 12.h),
-          decoration: BoxDecoration(
-            border: last
-                ? null
-                : const Border(
-                    bottom: BorderSide(color: AppColors.borderLight)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      Text(
-                          '${_clock(s.start)} – '
-                          '${s.ongoing ? 'now' : _clock(s.end!)}',
-                          style: AppText.custom(
-                              size: 15,
-                              weight: FontWeight.w700,
-                              color: AppColors.textPrimary)),
-                      if (s.ongoing) ...[
-                        SizedBox(width: 8.w),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 8.w, vertical: 3.h),
-                          decoration: BoxDecoration(
-                            color: _greenTint,
-                            borderRadius: BorderRadius.circular(6.r),
-                          ),
-                          child: Text('Ongoing',
-                              style: AppText.custom(
-                                  size: 11.5,
-                                  weight: FontWeight.w700,
-                                  color: _green)),
-                        ),
-                      ],
-                    ]),
-                    SizedBox(height: 3.h),
-                    Text(
-                        '$_placeShort → '
-                        '${s.ongoing ? 'checked in' : _placeShort}',
-                        style: AppText.custom(
-                            size: 13,
-                            weight: FontWeight.w500,
-                            color: AppColors.textPlaceholder)),
-                  ],
-                ),
-              ),
-              Text(_hm(s.length(now)),
-                  style: AppText.custom(
-                      size: 15,
-                      weight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
-            ],
-          ),
-        );
-
+  Widget _sessionsCard(TrackingStatus s, DayDetail? day, DateTime now) {
+    final sessions = day == null ? const <SessionRow>[] : sessionsOf(day);
+    final live = day?.lastSeen?.place ?? '';
     return _card(
       padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 4.h),
       child: Column(
@@ -455,37 +594,38 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
                   size: 16,
                   weight: FontWeight.w700,
                   color: AppColors.textPrimary)),
-          if (day.sessions.isEmpty)
+          if (sessions.isEmpty)
             Padding(
-              padding: EdgeInsets.only(top: 12.h, bottom: 12.h),
-              child: Text('No sessions yet today.',
+              padding: EdgeInsets.symmetric(vertical: 12.h),
+              child: Text(
+                  s.checkedIn
+                      ? 'Loading your sessions…'
+                      : 'No sessions yet today.',
                   style: AppText.custom(
                       size: 13.5,
                       weight: FontWeight.w500,
                       color: AppColors.textPlaceholder)),
             )
           else
-            for (var i = 0; i < day.sessions.length; i++)
-              session(day.sessions[i], i == day.sessions.length - 1),
+            for (var i = 0; i < sessions.length; i++)
+              SessionRowTile(
+                  session: sessions[i],
+                  now: now,
+                  livePlace: live,
+                  last: i == sessions.length - 1),
         ],
       ),
     );
   }
 
   // ── Route ──
-  Widget _routeCard(AttendanceDay day) {
-    Widget legend(Color c, String l) => Padding(
-          padding: EdgeInsets.only(left: 10.w),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _dot(c, 8),
-            SizedBox(width: 5.w),
-            Text(l,
-                style: AppText.custom(
-                    size: 12,
-                    weight: FontWeight.w500,
-                    color: AppColors.textMuted)),
-          ]),
-        );
+  Widget _routeCard(TrackingStatus s, DayDetail? day, TrackingDiagnostics d) {
+    final fix = d.lastFix;
+    final live = s.checkedIn && fix != null
+        ? (lat: fix.lat, lng: fix.lng)
+        : (s.checkedIn && day?.lastSeen != null
+            ? (lat: day!.lastSeen!.lat, lng: day.lastSeen!.lng)
+            : null);
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -499,43 +639,109 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
                         weight: FontWeight.w700,
                         color: AppColors.textPrimary)),
               ),
-              legend(_green, 'In'),
-              legend(AppColors.navy, 'Out'),
-              legend(_blue, 'Now'),
+              Text('Your manager sees this map',
+                  style: AppText.custom(
+                      size: 12,
+                      weight: FontWeight.w500,
+                      color: AppColors.textMuted)),
             ],
           ),
-          SizedBox(height: 14.h),
-          if (day.sessions.isEmpty)
-            Container(
-              width: double.infinity,
-              height: 120.h,
-              decoration: BoxDecoration(
-                color: AppColors.bgScreen,
-                borderRadius: BorderRadius.circular(14.r),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(PhosphorIconsRegular.mapTrifold,
-                      size: 24.r, color: AppColors.textPlaceholder),
-                  SizedBox(height: 8.h),
-                  Text('Your route appears here after you check in.',
-                      textAlign: TextAlign.center,
-                      style: AppText.custom(
-                          size: 13,
-                          weight: FontWeight.w500,
-                          color: AppColors.textPlaceholder)),
-                ],
-              ),
-            )
-          else
-            AttendanceRoutePlaceholder(checkedIn: day.checkedIn),
-          SizedBox(height: 10.h),
-          Text('This is the same view your manager sees.',
+          SizedBox(height: 12.h),
+          FieldRouteMap(day: day ?? const DayDetail(date: ''), live: live),
+        ],
+      ),
+    );
+  }
+}
+
+/// The engine's diagnostics as a provider, so the screen rebuilds on each
+/// new fix / upload.
+final _diagnosticsProvider = Provider.autoDispose<TrackingDiagnostics>((ref) {
+  final engine = ref.watch(trackingEngineProvider);
+  void listener() => ref.state = engine.diagnostics.value;
+  engine.diagnostics.addListener(listener);
+  ref.onDispose(() => engine.diagnostics.removeListener(listener));
+  return engine.diagnostics.value;
+});
+
+/// One "9:24 AM – 1:10 PM · 3h 46m" row (M3 and M6).
+class SessionRowTile extends StatelessWidget {
+  const SessionRowTile({
+    super.key,
+    required this.session,
+    required this.now,
+    this.livePlace = '',
+    this.last = false,
+  });
+
+  final SessionRow session;
+  final DateTime now;
+  final String livePlace;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: 12.h),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : const Border(bottom: BorderSide(color: AppColors.borderLight)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(top: 6.h, right: 10.w),
+            child: _dot(s.ongoing ? _green : AppColors.navy, 7),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8.w,
+                  children: [
+                    Text(
+                        '${clockText(s.start.toLocal())} – '
+                        '${s.ongoing ? 'now' : clockText(s.end!.toLocal())}',
+                        style: AppText.custom(
+                            size: 15,
+                            weight: FontWeight.w700,
+                            color: AppColors.textPrimary)),
+                    if (s.ongoing)
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 8.w, vertical: 2.h),
+                        decoration: BoxDecoration(
+                          color: _greenTint,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text('Ongoing',
+                            style: AppText.custom(
+                                size: 11.5,
+                                weight: FontWeight.w700,
+                                color: _green)),
+                      ),
+                  ],
+                ),
+                SizedBox(height: 3.h),
+                Text(sessionPlaces(s, livePlace: livePlace),
+                    style: AppText.custom(
+                        size: 12.5,
+                        weight: FontWeight.w500,
+                        color: AppColors.textPlaceholder)),
+              ],
+            ),
+          ),
+          SizedBox(width: 8.w),
+          Text(formatHoursMinutes(s.length(now)),
               style: AppText.custom(
-                  size: 12.5,
-                  weight: FontWeight.w500,
-                  color: AppColors.textPlaceholder)),
+                  size: 14.5,
+                  weight: FontWeight.w600,
+                  color: AppColors.textPrimary)),
         ],
       ),
     );
@@ -565,100 +771,53 @@ Widget _dot(Color c, [double size = 7]) => Container(
       decoration: BoxDecoration(color: c, shape: BoxShape.circle),
     );
 
-/// A plain map-like panel with the day's markers, standing in for the real
-/// map until location is wired.
-class AttendanceRoutePlaceholder extends StatelessWidget {
-  const AttendanceRoutePlaceholder({super.key, required this.checkedIn});
-  final bool checkedIn;
+/// "Check out now?" (design M4). Pops true on Check out.
+class CheckOutSheet extends StatelessWidget {
+  const CheckOutSheet({super.key, required this.status, this.day});
+  final TrackingStatus status;
+  final DayDetail? day;
 
   @override
   Widget build(BuildContext context) {
-    Widget marker(Color c, {bool halo = false}) => Container(
-          width: (halo ? 22 : 12).r,
-          height: (halo ? 22 : 12).r,
-          decoration: BoxDecoration(
-            color: halo ? c.withOpacity(0.18) : c,
-            shape: BoxShape.circle,
-            border: halo ? null : Border.all(color: AppColors.white, width: 2),
-          ),
-          alignment: Alignment.center,
-          child: halo ? _dot(c, 10) : null,
-        );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14.r),
-      child: Container(
-        height: 150.h,
-        color: const Color(0xFFF4F5F2),
-        child: Stack(
-          children: [
-            Positioned.fill(child: CustomPaint(painter: _GridPainter())),
-            Positioned(left: 70.w, top: 70.h, child: marker(_green)),
-            if (!checkedIn)
-              Positioned(left: 150.w, top: 52.h, child: marker(AppColors.navy)),
-            if (checkedIn)
-              Positioned(
-                  left: 140.w, top: 60.h, child: marker(_blue, halo: true)),
-          ],
-        ),
-      ),
-    );
-  }
-}
+    final now = DateTime.now().toUtc();
+    final open = status.openSession!;
+    final total = totalToday(
+        dayHoursSeconds: day?.hoursSeconds ?? 0,
+        generatedAt: day?.generatedAt,
+        open: open,
+        now: now);
+    // Before the day loads, the open session is the whole day so far.
+    final shownTotal = total < open.length(now) ? open.length(now) : total;
+    final place = placeLabel(day?.lastSeen?.place ?? open.checkInPlace);
 
-class _GridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final road = Paint()
-      ..color = const Color(0xFFE4E6E1)
-      ..strokeWidth = 6;
-    final lane = Paint()
-      ..color = const Color(0xFFEAECE7)
-      ..strokeWidth = 2;
-    for (var x = 0.0; x < size.width; x += 46) {
-      canvas.drawLine(Offset(x, 0), Offset(x + 30, size.height), lane);
-    }
-    for (var y = 20.0; y < size.height; y += 38) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y - 12), lane);
-    }
-    canvas.drawLine(Offset(0, size.height * 0.62),
-        Offset(size.width, size.height * 0.38), road);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// "Check out now?" (design: `assets/checkout.png`). Pops true on Check out.
-class _CheckOutSheet extends StatelessWidget {
-  const _CheckOutSheet({required this.day});
-  final AttendanceDay day;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final cur = day.current!;
-    Widget row(String l, String v, {bool last = false}) => Container(
-          padding: EdgeInsets.symmetric(vertical: 13.h),
-          decoration: BoxDecoration(
-            border: last
-                ? null
-                : const Border(bottom: BorderSide(color: AppColors.borderGrey)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(l,
+    Widget tile(String label, String value) => Expanded(
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F8FA),
+              borderRadius: BorderRadius.circular(12.r),
+              border: Border.all(color: AppColors.borderLight),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
                     style: AppText.custom(
-                        size: 14,
+                        size: 11.5,
                         weight: FontWeight.w500,
                         color: AppColors.textMuted)),
-              ),
-              Text(v,
-                  style: AppText.custom(
-                      size: 14,
-                      weight: FontWeight.w700,
-                      color: AppColors.textPrimary)),
-            ],
+                SizedBox(height: 3.h),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(value,
+                      style: AppText.custom(
+                          size: 16,
+                          weight: FontWeight.w800,
+                          color: AppColors.textPrimary)),
+                ),
+              ],
+            ),
           ),
         );
 
@@ -677,79 +836,67 @@ class _CheckOutSheet extends StatelessWidget {
                     color: AppColors.textPrimary,
                     letterSpacing: -0.2)),
             SizedBox(height: 14.h),
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 2.h),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF4F5F7),
-                borderRadius: BorderRadius.circular(14.r),
-              ),
-              child: Column(children: [
-                row('Checked in at', _clock(cur.start)),
-                row('This session', _hm(cur.length(now))),
-                row('Total today', _hm(day.total(now)), last: true),
-              ]),
-            ),
+            Row(children: [
+              tile('Checked in', clockText(open.checkedInAt.toLocal())),
+              SizedBox(width: 8.w),
+              tile('This session', formatHoursMinutes(open.length(now))),
+              SizedBox(width: 8.w),
+              tile('Total today', formatHoursMinutes(shownTotal)),
+            ]),
             SizedBox(height: 14.h),
             Row(children: [
-              Icon(PhosphorIconsFill.mapPin, size: 16.r, color: _blue),
+              Icon(PhosphorIconsRegular.mapPin,
+                  size: 16.r, color: AppColors.textMuted),
               SizedBox(width: 8.w),
-              Text(_place,
-                  style: AppText.custom(
-                      size: 14,
-                      weight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
+              Expanded(
+                child: Text(place,
+                    style: AppText.custom(
+                        size: 14,
+                        weight: FontWeight.w600,
+                        color: AppColors.textPrimary)),
+              ),
             ]),
             SizedBox(height: 6.h),
             Text('Location sharing stops when you check out.',
                 style: AppText.custom(
                     size: 12.5,
                     weight: FontWeight.w500,
-                    color: AppColors.textPlaceholder)),
+                    color: AppColors.textMuted)),
             SizedBox(height: 18.h),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: SizedBox(
-                    height: 50.h,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.borderInput),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14.r)),
-                      ),
-                      child: Text('Cancel',
-                          style: AppText.custom(
-                              size: 16,
-                              weight: FontWeight.w600,
-                              color: AppColors.textPrimary)),
-                    ),
-                  ),
+            SizedBox(
+              width: double.infinity,
+              height: 50.h,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.navy,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r)),
                 ),
-                SizedBox(width: 10.w),
-                Expanded(
-                  flex: 4,
-                  child: SizedBox(
-                    height: 50.h,
-                    child: FilledButton.icon(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.navy,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14.r)),
-                      ),
-                      icon: Icon(PhosphorIconsRegular.signOut,
-                          size: 20.r, color: AppColors.white),
-                      label: Text('Check out',
-                          style: AppText.custom(
-                              size: 16,
-                              weight: FontWeight.w700,
-                              color: AppColors.white)),
-                    ),
-                  ),
+                child: Text('Check out',
+                    style: AppText.custom(
+                        size: 16,
+                        weight: FontWeight.w700,
+                        color: AppColors.white)),
+              ),
+            ),
+            SizedBox(height: 10.h),
+            SizedBox(
+              width: double.infinity,
+              height: 50.h,
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.borderInput),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r)),
                 ),
-              ],
+                child: Text('Cancel',
+                    style: AppText.custom(
+                        size: 16,
+                        weight: FontWeight.w600,
+                        color: AppColors.textPrimary)),
+              ),
             ),
           ],
         ),
@@ -758,13 +905,12 @@ class _CheckOutSheet extends StatelessWidget {
   }
 }
 
-/// "Tracking details" (design: `assets/trackdets.png`) — collapsed by
-/// default; opens to the tracking diagnostics and a Copy details button for
-/// support. UI only: apart from the app version, the values are placeholders
-/// until location and permissions are wired.
+/// "Tracking details" — collapsed by default; opens to the live tracking
+/// diagnostics and a Copy details button for support.
 class _TrackingDetails extends ConsumerStatefulWidget {
-  const _TrackingDetails({required this.day});
-  final AttendanceDay day;
+  const _TrackingDetails({required this.diag, required this.status});
+  final TrackingDiagnostics diag;
+  final TrackingStatus status;
 
   @override
   ConsumerState<_TrackingDetails> createState() => _TrackingDetailsState();
@@ -773,12 +919,16 @@ class _TrackingDetails extends ConsumerStatefulWidget {
 class _TrackingDetailsState extends ConsumerState<_TrackingDetails> {
   bool _open = false;
   String _version = '';
+  bool? _notifications;
 
   @override
   void initState() {
     super.initState();
     PackageInfo.fromPlatform().then((i) {
       if (mounted) setState(() => _version = 'v${i.version}');
+    }).catchError((_) {});
+    ref.read(locationServiceProvider).notificationsGranted().then((g) {
+      if (mounted) setState(() => _notifications = g);
     }).catchError((_) {});
   }
 
@@ -788,17 +938,41 @@ class _TrackingDetailsState extends ConsumerState<_TrackingDetails> {
           ? 'iOS'
           : Platform.operatingSystem;
 
+  String _permission(LocationAccess? a) => switch (a) {
+        LocationAccess.always => 'Allow all the time',
+        LocationAccess.whileInUse => 'While using the app',
+        LocationAccess.denied || LocationAccess.deniedForever => 'Not allowed',
+        LocationAccess.serviceOff => 'Phone location off',
+        null => '—',
+      };
+
   List<(String, String)> _rows() {
-    final last = widget.day.last;
-    final sent =
-        last == null ? '—' : '${_clock(last.end ?? DateTime.now())} · ±18 m';
+    final d = widget.diag;
+    final fix = d.lastFix;
+    final sent = fix == null
+        ? '—'
+        : '${clockText(fix.recordedAt.toLocal())}'
+            '${fix.accuracyM == null ? '' : ' · ±${fix.accuracyM!.round()} m'}';
     return [
-      ('Last location sent', sent),
-      ('Waiting to sync', '0 points'),
-      ('Capture interval', 'Every 5 min'),
-      ('Location permission', 'While using the app'),
-      ('Phone location', 'On'),
-      ('Notifications', 'Allowed'),
+      ('Last location', sent),
+      (
+        'Last upload',
+        d.lastUploadAt == null ? '—' : clockText(d.lastUploadAt!)
+      ),
+      (
+        'Waiting to sync',
+        '${d.pending} ${d.pending == 1 ? 'point' : 'points'}'
+      ),
+      (
+        'Capture interval',
+        'Every ${widget.status.config.sampleIntervalSeconds} s'
+      ),
+      ('Location permission', _permission(d.access)),
+      ('Phone location', d.access == LocationAccess.serviceOff ? 'Off' : 'On'),
+      (
+        'Notifications',
+        _notifications == null ? '—' : (_notifications! ? 'Allowed' : 'Off')
+      ),
       (
         'App version · Device',
         [if (_version.isNotEmpty) _version, _device].join(' · ')
@@ -817,6 +991,9 @@ class _TrackingDetailsState extends ConsumerState<_TrackingDetails> {
   @override
   Widget build(BuildContext context) {
     final rows = _rows();
+    final access = widget.diag.access;
+    final needsAlways =
+        widget.status.checkedIn && access == LocationAccess.whileInUse;
     return _card(
       padding: EdgeInsets.zero,
       child: Column(
@@ -828,7 +1005,7 @@ class _TrackingDetailsState extends ConsumerState<_TrackingDetails> {
               padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
               child: Row(
                 children: [
-                  Icon(PhosphorIconsRegular.wrench,
+                  Icon(PhosphorIconsRegular.crosshair,
                       size: 18.r, color: AppColors.textLabel),
                   SizedBox(width: 12.w),
                   Expanded(
@@ -880,6 +1057,23 @@ class _TrackingDetailsState extends ConsumerState<_TrackingDetails> {
                         ],
                       ),
                     ),
+                  if (needsAlways) ...[
+                    SizedBox(height: 12.h),
+                    Text(
+                        'Allow location "all the time" so tracking keeps going '
+                        'with the screen off.',
+                        style: AppText.custom(
+                            size: 12.5,
+                            weight: FontWeight.w500,
+                            color: _amber)),
+                    TextButton(
+                      onPressed: () async {
+                        await ref.read(locationServiceProvider).requestAlways();
+                        await ref.read(trackingEngineProvider).flush();
+                      },
+                      child: const Text('Allow all the time'),
+                    ),
+                  ],
                   SizedBox(height: 14.h),
                   SizedBox(
                     width: double.infinity,

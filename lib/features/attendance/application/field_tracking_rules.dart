@@ -144,3 +144,120 @@ String clockFromMinutes(int minutes) {
   final h = h24 % 12 == 0 ? 12 : h24 % 12;
   return '$h:${(m % 60).toString().padLeft(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}';
 }
+
+/// "9:22 AM" — the attendance designs use 12-hour time. Pass a local time.
+String clockText(DateTime t) {
+  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+  return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
+}
+
+/// One check-in › check-out span as the sessions list shows it.
+class SessionRow {
+  const SessionRow(
+      {required this.sessionId,
+      required this.start,
+      this.end,
+      this.inPlace = '',
+      this.outPlace = '',
+      this.endReason = ''});
+  final String sessionId;
+  final DateTime start;
+
+  /// Null while still open.
+  final DateTime? end;
+  final String inPlace;
+  final String outPlace;
+  final String endReason;
+
+  bool get ongoing => end == null;
+  Duration length(DateTime now) => (end ?? now).difference(start);
+}
+
+/// The day's sessions, oldest first, rebuilt from its timeline's check-in /
+/// check-out pairs (both carry `session_id`).
+List<SessionRow> sessionsOf(DayDetail day) {
+  final starts = <String, TimelineEntry>{};
+  final ends = <String, TimelineEntry>{};
+  final order = <String>[];
+  for (final e in day.timeline) {
+    final id = e.sessionId;
+    if (id == null) continue;
+    if (e.type == 'check_in' && e.at != null) {
+      if (!starts.containsKey(id)) order.add(id);
+      starts[id] = e;
+    } else if (e.type == 'check_out' && e.at != null) {
+      ends[id] = e;
+    }
+  }
+  final rows = [
+    for (final id in order)
+      SessionRow(
+        sessionId: id,
+        start: starts[id]!.at!,
+        end: ends[id]?.at,
+        inPlace: starts[id]!.place,
+        outPlace: ends[id]?.place ?? '',
+        endReason: ends[id]?.endReason ?? '',
+      ),
+  ]..sort((a, b) => a.start.compareTo(b.start));
+  return rows;
+}
+
+/// "In near Edappally · out near Palarivattom" (design M3/M6).
+String sessionPlaces(SessionRow s, {String livePlace = ''}) {
+  String near(String p) => p.trim().isEmpty
+      ? ''
+      : p.replaceFirst(RegExp(r'^Near ', caseSensitive: false), 'near ');
+  final inText = near(s.inPlace);
+  final first = inText.isEmpty ? 'Checked in' : 'In $inText';
+  if (s.ongoing) {
+    final now = near(livePlace);
+    return now.isEmpty ? first : '$first · now $now';
+  }
+  if (s.endReason == 'auto_business_hours') return '$first · auto checked out';
+  if (s.endReason == 'admin') return '$first · checked out by admin';
+  final out = near(s.outPlace);
+  return out.isEmpty ? first : '$first · out $out';
+}
+
+/// "Mon, 13 Nov".
+String shortDate(DateTime d) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return '${days[d.weekday - 1]}, ${d.day} ${monthShort(d.month)}';
+}
+
+String monthShort(int m) => const [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ][m - 1];
+
+String monthLong(int m) => const [
+      'January', 'February', 'March', 'April', 'May', 'June', //
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ][m - 1];
+
+/// "9:30 AM – 6:30 PM · Mon–Sat" from the org's working hours.
+String workingHoursText(TrackingContext c) {
+  final s = c.startMinutes;
+  final e = c.endMinutes;
+  if (!c.restricted || s == null || e == null) return 'No fixed hours';
+  return '${clockFromMinutes(s)} – ${clockFromMinutes(e)} · ${workingDaysText(c.workingDays)}';
+}
+
+/// "Mon–Sat", "Every day", "Mon, Wed, Fri" (Sunday = 0).
+String workingDaysText(List<int> days) {
+  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  final set = days.toSet();
+  if (set.length == 7) return 'Every day';
+  if (set.isEmpty) return 'No working days';
+  // Monday-first order so Mon–Sat reads as a run.
+  final order = [1, 2, 3, 4, 5, 6, 0].where(set.contains).toList();
+  final pos = [
+    for (final d in order) [1, 2, 3, 4, 5, 6, 0].indexOf(d)
+  ];
+  final contiguous = pos.last - pos.first == pos.length - 1;
+  if (contiguous && order.length >= 3) {
+    return '${names[order.first]}–${names[order.last]}';
+  }
+  return order.map((d) => names[d]).join(', ');
+}

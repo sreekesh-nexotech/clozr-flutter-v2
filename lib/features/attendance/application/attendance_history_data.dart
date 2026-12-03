@@ -1,92 +1,58 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
-import 'attendance_day_controller.dart';
+import '../domain/entities/field_tracking.dart';
 
-/// How a day ended up.
-enum DayStatus { present, noCheckIn, nonWorking, incomplete, upcoming }
-
-/// One day of attendance, as shown in history and its detail screen.
-class DayRecord {
-  const DayRecord(this.date, this.status, [this.sessions = const []]);
-  final DateTime date;
-  final DayStatus status;
-  final List<AttendanceSession> sessions;
-
-  DateTime? get start => sessions.isEmpty ? null : sessions.first.start;
-
-  /// Null while the last session is still open.
-  DateTime? get end => sessions.isEmpty ? null : sessions.last.end;
-  bool get hasTime => sessions.isNotEmpty;
-
-  Duration total(DateTime now) =>
-      sessions.fold(Duration.zero, (t, s) => t + s.length(now));
-}
-
-bool sameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-/// The record for [date]. Today comes from the in-memory [today] swipes.
-///
-/// UI only: there is no attendance API yet, so every past day is SAMPLE
-/// data from [_sampleDay]. Replace this with the server's history when
-/// attendance is integrated.
-DayRecord attendanceRecordFor(DateTime date, AttendanceDay today) {
-  final d = DateTime(date.year, date.month, date.day);
-  if (sameDay(d, DateTime.now())) {
-    return today.sessions.isEmpty
-        ? DayRecord(d, DayStatus.upcoming)
-        : DayRecord(d, DayStatus.present, today.sessions);
-  }
-  return _sampleDay(d);
-}
-
-/// SAMPLE ONLY — a stable made-up day so the layout can be reviewed. Sunday
-/// is the non-working day (working hours are Mon–Sat).
-DayRecord _sampleDay(DateTime d) {
-  if (d.weekday == DateTime.sunday) return DayRecord(d, DayStatus.nonWorking);
-  final seed = d.year * 400 + d.month * 31 + d.day;
-  if (seed % 9 == 0) return DayRecord(d, DayStatus.noCheckIn);
-  final start = DateTime(d.year, d.month, d.day, 9, 10 + seed % 26);
-  final end = DateTime(d.year, d.month, d.day, 18, 20 + (seed * 7) % 36);
-  return DayRecord(d, DayStatus.present, [AttendanceSession(start, end)]);
-}
-
-/// Chip label and colours for a [DayStatus].
-(String, Color, Color) dayStatusChip(DayStatus s) => switch (s) {
+/// Chip label and colours for a server day status (webapp Field Pulse
+/// `status.ts`: present green, incomplete amber, no check-in red, off grey).
+(String, Color, Color) dayStatusChip(DayStatus s, {bool today = false}) =>
+    switch (s) {
       DayStatus.present => (
-          'Present',
-          const Color(0xFF3E8E4A),
-          const Color(0xFFE8F3EA)
-        ),
-      DayStatus.noCheckIn => (
-          'No check-in',
-          AppColors.textLabel,
-          AppColors.bgChipGrey
-        ),
-      DayStatus.nonWorking => (
-          'Non-working day',
-          AppColors.textPlaceholder,
-          AppColors.bgPage
+          today ? 'Present · Today' : 'Present',
+          const Color(0xFF1B7A4A),
+          const Color(0xFFE7F4EC)
         ),
       DayStatus.incomplete => (
           'Incomplete',
           const Color(0xFFB4690E),
-          const Color(0xFFFDF2E6)
+          const Color(0xFFFCF0DC)
         ),
-      DayStatus.upcoming => (
-          'Not yet',
+      DayStatus.noCheckIn => (
+          'No check-in',
+          AppColors.textLabel,
+          AppColors.white
+        ),
+      DayStatus.nonWorking => (
+          'Non-working day',
+          AppColors.textLabel,
+          AppColors.white
+        ),
+      DayStatus.notYet => (
+          'Not checked in',
           AppColors.textLabel,
           AppColors.bgChipGrey
         ),
+      DayStatus.beforeTracking => (
+          'Not tracked yet',
+          AppColors.textPlaceholder,
+          AppColors.white
+        ),
+      DayStatus.future => (
+          'Upcoming',
+          AppColors.textPlaceholder,
+          AppColors.white
+        ),
     };
 
-/// "9:22 AM" — the attendance designs use 12-hour time.
-String attendanceClock(DateTime t) {
-  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-  return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
-}
+/// Whether the chip is drawn as an outline (grey statuses) rather than a fill.
+bool dayStatusOutlined(DayStatus s) => switch (s) {
+      DayStatus.noCheckIn ||
+      DayStatus.nonWorking ||
+      DayStatus.beforeTracking ||
+      DayStatus.future =>
+        true,
+      _ => false,
+    };
 
-/// "0h 05m".
-String attendanceHm(Duration d) =>
-    '${d.inHours}h ${(d.inMinutes % 60).toString().padLeft(2, '0')}m';
+bool sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;

@@ -191,7 +191,8 @@ class _LocationUseSheet extends StatelessWidget {
 
   static const _points = [
     'Recorded only between check-in and check-out — never outside a session.',
-    'One location point every 5 minutes while you’re checked in.',
+    'A location point about every 30 seconds while you’re checked in, and '
+        'your position when you check in at a place.',
     'Your manager and admins see your attendance, route and last known '
         'location.',
     'If you’re offline, points are saved on your phone and sent later.',

@@ -8,15 +8,18 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
-import '../../shell/application/providers/shell_providers.dart';
-import 'attendance_permission_prompt.dart';
+import '../application/providers/field_tracking_providers.dart';
+import '../application/tracking_controller.dart';
+import '../infrastructure/location/location_service.dart';
 import 'attendance_step_header.dart';
 
 /// Attendance › step 2 of 3 (design: `assets/continue.png`) — asks for
-/// location access. UI only: "Allow location" opens a look-alike of the
-/// system prompt (`allowlocation.png`); the real permission is not requested
-/// yet. Either allow choice moves on to step 3. After "Don't allow" the screen switches to
-/// its blocked state (`dont.png`): a warning and Open settings / Try again.
+/// location access with the real system prompt. "While using the app" is
+/// enough: tracking starts in the foreground (a location foreground service
+/// on Android, the blue indicator on iOS) and keeps running with the screen
+/// off. Once allowed it moves on to step 3. After a refusal the screen
+/// switches to its blocked state (`dont.png`): a warning and Open settings /
+/// Try again.
 class AttendanceLocationScreen extends ConsumerStatefulWidget {
   const AttendanceLocationScreen({super.key});
 
@@ -27,20 +30,32 @@ class AttendanceLocationScreen extends ConsumerStatefulWidget {
 
 class _AttendanceLocationScreenState
     extends ConsumerState<AttendanceLocationScreen> {
-  /// "Don't allow" was picked in the prompt.
+  /// The system prompt was refused.
   bool _denied = false;
-
-  void _info(String m) => ref.read(toastProvider.notifier).showInfo(m);
+  LocationAccess? _access;
 
   Future<void> _ask() async {
-    final choice = await showLocationPermissionPrompt(context);
-    if (!mounted || choice == null) return;
-    if (choice == LocationChoice.deny) {
-      setState(() => _denied = true);
+    final loc = ref.read(locationServiceProvider);
+    final access = await loc.requestWhileInUse();
+    if (!mounted) return;
+    if (!access.granted) {
+      setState(() {
+        _denied = true;
+        _access = access;
+      });
       return;
     }
     setState(() => _denied = false);
     context.push(Routes.attendanceReminder);
+  }
+
+  Future<void> _openSettings() async {
+    final loc = ref.read(locationServiceProvider);
+    if (_access == LocationAccess.serviceOff) {
+      await loc.openLocationSettings();
+    } else {
+      await loc.openAppSettings();
+    }
   }
 
   @override
@@ -112,8 +127,9 @@ class _AttendanceLocationScreenState
                                         color: AppColors.textPrimary)),
                                 SizedBox(height: 4.h),
                                 Text(
-                                    'A location point is recorded every 5 '
-                                    'minutes, only between check-in and '
+                                    'Your location is recorded every '
+                                    '${ref.watch(trackingControllerProvider).valueOrNull?.config.sampleIntervalSeconds ?? 30} '
+                                    'seconds, only between check-in and '
                                     'check-out.',
                                     style: AppText.custom(
                                         size: 13,
@@ -141,8 +157,7 @@ class _AttendanceLocationScreenState
                   ? AttendancePrimaryButton(
                       label: 'Open settings',
                       icon: PhosphorIconsRegular.gear,
-                      onPressed: () =>
-                          _info('Opening Settings is coming soon.'),
+                      onPressed: _openSettings,
                     )
                   : AttendancePrimaryButton(
                       label: 'Allow location', onPressed: _ask),

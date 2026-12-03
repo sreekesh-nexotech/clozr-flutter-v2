@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -23,8 +25,9 @@ import '../../../../core/widgets/sparkline.dart';
 import '../../../dashboard/application/dash_navigation.dart';
 import '../../../../data/mock/status_meta.dart';
 import '../../domain/entities/crm_home_models.dart';
-import '../../../attendance/application/attendance_setup_store.dart';
-import '../components/check_in_card.dart';
+import '../../../attendance/application/providers/field_tracking_providers.dart';
+import '../../../attendance/application/tracking_controller.dart';
+import '../../../attendance/presentation/home_attendance_card.dart';
 import '../../application/providers/crm_home_providers.dart';
 import '../../application/providers/crm_tasks_providers.dart';
 import '../../application/providers/followups_providers.dart';
@@ -112,6 +115,8 @@ class CrmHomeScreen extends ConsumerWidget {
     ref.invalidate(leadsScopedProvider);
     ref.invalidate(crmTasksProvider);
     refreshFollowups(ref);
+    ref.invalidate(myDayProvider(''));
+    unawaited(ref.read(trackingControllerProvider.notifier).refresh());
     await settle([
       ref.read(crmHomeProvider.future),
       ref.read(leadsProvider.future),
@@ -128,8 +133,7 @@ class CrmHomeScreen extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(18.w, 14.h, 18.w, 120.h),
         children: [
-          _checkInCard(context, ref),
-          SizedBox(height: 16.h),
+          HomeAttendanceCard(bottomGap: 16.h),
           _kpiGrid(context, ref),
           SizedBox(height: 16.h),
           _funnelCard(context, ref),
@@ -172,7 +176,7 @@ class CrmHomeScreen extends ConsumerWidget {
         return ListView(
           padding: EdgeInsets.fromLTRB(18.w, 14.h, 18.w, 0),
           children: [
-            _checkInCard(context, ref),
+            HomeAttendanceCard(bottomGap: 12.h),
             if (forbidden)
               const ErrorState(
                 icon: PhosphorIconsFill.lock,
@@ -194,8 +198,7 @@ class CrmHomeScreen extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(18.w, 14.h, 18.w, 120.h),
           children: [
-            _checkInCard(context, ref),
-            SizedBox(height: 16.h),
+            HomeAttendanceCard(bottomGap: 16.h),
             _apiKpiGrid(context, ref, d.kpis),
             SizedBox(height: 16.h),
             _apiFunnelCard(context, ref, d.funnel),
@@ -221,17 +224,6 @@ class CrmHomeScreen extends ConsumerWidget {
       ),
     );
   }
-
-  /// Attendance card (design `assets/checkin.png`). UI only for now: the
-  /// button opens the one-time setup the first time, then My Attendance; no
-  /// attendance API is wired yet.
-  Widget _checkInCard(BuildContext context, WidgetRef ref) => CheckInCard(
-        onPressed: () async {
-          final done = await AttendanceSetupStore.isDone(attendanceUserId(ref));
-          if (!context.mounted) return;
-          context.push(done ? Routes.myAttendance : Routes.attendance);
-        },
-      );
 
   /// `mine=1` for a Leads link — the cards are the signed-in user's own
   /// figures (`scope=own` = owner OR assignee, the list's `is_teams`).

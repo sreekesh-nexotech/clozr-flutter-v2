@@ -6,19 +6,21 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
-import '../application/attendance_day_controller.dart';
+import '../../../core/network/app_error.dart';
+import '../../../core/widgets/error_state.dart';
 import '../application/attendance_history_data.dart';
-import 'my_attendance_screen.dart';
+import '../application/field_tracking_rules.dart';
+import '../application/providers/field_tracking_providers.dart';
+import '../domain/entities/field_tracking.dart';
+import 'components/field_map.dart';
+import 'my_attendance_screen.dart' show SessionRowTile;
 
 /// `?date=` value for [Routes.attendanceDay]: `yyyy-mm-dd`.
-String attendanceDateParam(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-'
-    '${d.month.toString().padLeft(2, '0')}-'
-    '${d.day.toString().padLeft(2, '0')}';
+String attendanceDateParam(DateTime d) => isoDate(d);
 
-/// One day's attendance (design: `assets/detail.png`), opened from a row in
-/// Attendance history. Read-only; the arrows step a day back / forward (not
-/// past today). UI only — the data is [attendanceRecordFor]'s.
+/// One day's attendance (design M6), opened from a row in Attendance
+/// history. Read-only (`me/day/`); the arrows step a day back / forward (not
+/// past today).
 class AttendanceDayScreen extends ConsumerStatefulWidget {
   const AttendanceDayScreen({super.key});
 
@@ -27,14 +29,9 @@ class AttendanceDayScreen extends ConsumerStatefulWidget {
       _AttendanceDayScreenState();
 }
 
-const _wdShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const _monShort = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-];
-const _monLong = [
-  'January', 'February', 'March', 'April', 'May', 'June', //
-  'July', 'August', 'September', 'October', 'November', 'December'
+const _wdLong = [
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', //
+  'Sunday'
 ];
 
 class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
@@ -56,21 +53,12 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
   void _step(int days) => setState(
       () => _date = DateTime(_date!.year, _date!.month, _date!.day + days));
 
-  String _subtitle(DateTime d) {
-    final diff = _today.difference(d).inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    return '${_monLong[d.month - 1]} ${d.year}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final date = _date!;
-    final rec = attendanceRecordFor(date, ref.watch(attendanceDayProvider));
-    final now = DateTime.now();
-    final isToday = sameDay(date, now);
-    final n = rec.sessions.length;
-    final (chip, chipFg, chipBg) = dayStatusChip(rec.status);
+    final isToday = sameDay(date, _today);
+    final key = isToday ? '' : isoDate(date);
+    final day = ref.watch(myDayProvider(key));
 
     return Scaffold(
       backgroundColor: AppColors.bgScreen,
@@ -79,86 +67,20 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
           children: [
             _header(context, date, isToday),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(12.w, 14.h, 12.w, 24.h),
-                children: [
-                  _card(
-                    padding: EdgeInsets.fromLTRB(16.w, 18.h, 16.w, 18.h),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(attendanceHm(rec.total(now)),
-                                  style: AppText.custom(
-                                      size: 30,
-                                      weight: FontWeight.w800,
-                                      color: AppColors.textPrimary,
-                                      letterSpacing: -0.4)),
-                              SizedBox(height: 2.h),
-                              Text(
-                                  'Total hours · $n '
-                                  '${n == 1 ? 'session' : 'sessions'}',
-                                  style: AppText.custom(
-                                      size: 13.5,
-                                      weight: FontWeight.w500,
-                                      color: AppColors.textMuted)),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 12.w, vertical: 6.h),
-                          decoration: BoxDecoration(
-                            color: chipBg,
-                            borderRadius: BorderRadius.circular(8.r),
-                          ),
-                          child: Text(chip,
-                              style: AppText.custom(
-                                  size: 13,
-                                  weight: FontWeight.w600,
-                                  color: chipFg)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 14.h),
-                  _sessionsCard(rec, now),
-                  SizedBox(height: 14.h),
-                  _card(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Route',
-                            style: AppText.custom(
-                                size: 16,
-                                weight: FontWeight.w700,
-                                color: AppColors.textPrimary)),
-                        SizedBox(height: 14.h),
-                        if (rec.hasTime)
-                          AttendanceRoutePlaceholder(
-                              checkedIn: isToday && rec.end == null)
-                        else
-                          _emptyRoute(),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 18.h),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(PhosphorIconsRegular.lock,
-                          size: 15.r, color: AppColors.textPlaceholder),
-                      SizedBox(width: 6.w),
-                      Text('Attendance records are read-only.',
-                          style: AppText.custom(
-                              size: 13,
-                              weight: FontWeight.w500,
-                              color: AppColors.textPlaceholder)),
-                    ],
-                  ),
-                ],
+              child: day.when(
+                skipLoadingOnRefresh: true,
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => ErrorState.forError(
+                    e is AppError
+                        ? e
+                        : const AppError(
+                            type: AppErrorType.unknown,
+                            message: 'Something went wrong. Please try again.'),
+                    onRetry: () => ref.invalidate(myDayProvider(key))),
+                data: (d) => RefreshIndicator(
+                  onRefresh: () => ref.refresh(myDayProvider(key).future),
+                  child: _body(d, isToday),
+                ),
               ),
             ),
           ],
@@ -166,6 +88,254 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
       ),
     );
   }
+
+  Widget _body(DayDetail d, bool isToday) {
+    final now = DateTime.now().toUtc();
+    final sessions = sessionsOf(d);
+    final total = totalToday(
+        dayHoursSeconds: d.hoursSeconds,
+        generatedAt: d.generatedAt,
+        open: isToday && d.openSessionId != null
+            ? TrackingSession(
+                sessionId: d.openSessionId!, localDate: '', checkedInAt: now)
+            : null,
+        now: now);
+    final n = d.sessionsCount;
+    final (chip, chipFg, chipBg) = dayStatusChip(d.dayStatus);
+    return ListView(
+      padding: EdgeInsets.fromLTRB(12.w, 14.h, 12.w, 24.h),
+      children: [
+        _card(
+          padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 16.h),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Total hours',
+                        style: AppText.custom(
+                            size: 13,
+                            weight: FontWeight.w500,
+                            color: AppColors.textMuted)),
+                    SizedBox(height: 2.h),
+                    Text(formatHoursMinutes(total),
+                        style: AppText.custom(
+                            size: 28,
+                            weight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                            letterSpacing: -0.4)),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    padding:
+                        EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
+                    decoration: BoxDecoration(
+                      color: chipBg,
+                      borderRadius: BorderRadius.circular(999),
+                      border: dayStatusOutlined(d.dayStatus)
+                          ? Border.all(color: AppColors.borderCard)
+                          : null,
+                    ),
+                    child: Text(chip,
+                        style: AppText.custom(
+                            size: 12.5,
+                            weight: FontWeight.w700,
+                            color: chipFg)),
+                  ),
+                  SizedBox(height: 6.h),
+                  Text('$n ${n == 1 ? 'session' : 'sessions'}',
+                      style: AppText.custom(
+                          size: 12.5,
+                          weight: FontWeight.w500,
+                          color: AppColors.textMuted)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (d.autoCheckedOut) ...[
+          SizedBox(height: 10.h),
+          _note(PhosphorIconsRegular.clockCounterClockwise,
+              'No check-out was recorded, so Clozr closed the session after working hours ended.'),
+        ],
+        SizedBox(height: 14.h),
+        _card(
+          padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 4.h),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _title('Sessions'),
+              if (sessions.isEmpty)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12.h),
+                  child: Text(_emptySessions(d.dayStatus),
+                      style: AppText.custom(
+                          size: 13.5,
+                          weight: FontWeight.w500,
+                          color: AppColors.textPlaceholder)),
+                )
+              else
+                for (var i = 0; i < sessions.length; i++)
+                  SessionRowTile(
+                      session: sessions[i],
+                      now: now,
+                      livePlace: d.lastSeen?.place ?? '',
+                      last: i == sessions.length - 1),
+            ],
+          ),
+        ),
+        if (d.visits.isNotEmpty) ...[
+          SizedBox(height: 14.h),
+          _visitsCard(d.visits, now),
+        ],
+        SizedBox(height: 14.h),
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _title('Route'),
+              SizedBox(height: 12.h),
+              FieldRouteMap(day: d, height: 190.h),
+              SizedBox(height: 10.h),
+              Wrap(spacing: 14.w, runSpacing: 6.h, children: [
+                _legend(const _Dot(routeGreen), 'Check-in'),
+                _legend(const _Dot(AppColors.navy, hollow: true),
+                    'Break between sessions'),
+                _legend(const _Dot(AppColors.navy), 'Check-out'),
+                if (d.visits.isNotEmpty)
+                  _legend(const _Dot(routeVisitBlue), 'Visit'),
+                if (d.gaps.isNotEmpty)
+                  _legend(const _Dot(routeGapAmber), 'No location'),
+              ]),
+            ],
+          ),
+        ),
+        SizedBox(height: 16.h),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4.w),
+          child: Text(
+              "Attendance can't be edited in the app. If something looks "
+              'wrong, talk to your manager.',
+              style: AppText.custom(
+                  size: 12.5,
+                  weight: FontWeight.w500,
+                  color: AppColors.textMuted)),
+        ),
+      ],
+    );
+  }
+
+  String _emptySessions(DayStatus s) => switch (s) {
+        DayStatus.nonWorking => 'A non-working day.',
+        DayStatus.beforeTracking => 'Attendance was not tracked yet.',
+        DayStatus.notYet => 'Not checked in yet today.',
+        _ => 'No check-in on this day.',
+      };
+
+  Widget _visitsCard(List<Visit> visits, DateTime now) => _card(
+        padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 4.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _title('Visits'),
+            for (var i = 0; i < visits.length; i++)
+              Container(
+                padding: EdgeInsets.symmetric(vertical: 12.h),
+                decoration: BoxDecoration(
+                  border: i == visits.length - 1
+                      ? null
+                      : const Border(
+                          bottom: BorderSide(color: AppColors.borderLight)),
+                ),
+                child: Row(children: [
+                  Icon(
+                      visits[i].isLead
+                          ? PhosphorIconsRegular.user
+                          : PhosphorIconsRegular.buildings,
+                      size: 18.r,
+                      color: routeVisitBlue),
+                  SizedBox(width: 10.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(visits[i].targetName,
+                            style: AppText.custom(
+                                size: 14.5,
+                                weight: FontWeight.w700,
+                                color: AppColors.textPrimary)),
+                        Text(_visitLine(visits[i]),
+                            style: AppText.custom(
+                                size: 12.5,
+                                weight: FontWeight.w500,
+                                color: AppColors.textPlaceholder)),
+                      ],
+                    ),
+                  ),
+                  Text(
+                      formatHoursMinutes(visits[i].isOpen
+                          ? now.difference(visits[i].checkedInAt)
+                          : Duration(seconds: visits[i].durationSeconds)),
+                      style: AppText.custom(
+                          size: 14,
+                          weight: FontWeight.w600,
+                          color: AppColors.textPrimary)),
+                ]),
+              ),
+          ],
+        ),
+      );
+
+  String _visitLine(Visit v) {
+    final from = clockText(v.checkedInAt.toLocal());
+    final to =
+        v.checkedOutAt == null ? 'now' : clockText(v.checkedOutAt!.toLocal());
+    final kind = v.isLead ? 'Lead' : 'Site';
+    final mock = v.isMock ? ' · mock location' : '';
+    return '$kind · $from – $to · ${formatDistance(v.distanceM)} from the pin$mock';
+  }
+
+  Widget _note(IconData icon, String text) => Container(
+        padding: EdgeInsets.all(12.r),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFCF0DC),
+          borderRadius: BorderRadius.circular(12.r),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 16.r, color: const Color(0xFFB4690E)),
+          SizedBox(width: 8.w),
+          Expanded(
+            child: Text(text,
+                style: AppText.custom(
+                    size: 12.5,
+                    weight: FontWeight.w500,
+                    color: const Color(0xFF7A4A0B))),
+          ),
+        ]),
+      );
+
+  Widget _title(String t) => Text(t,
+      style: AppText.custom(
+          size: 16, weight: FontWeight.w700, color: AppColors.textPrimary));
+
+  Widget _legend(Widget dot, String label) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          dot,
+          SizedBox(width: 6.w),
+          Text(label,
+              style: AppText.custom(
+                  size: 12,
+                  weight: FontWeight.w500,
+                  color: AppColors.textMuted)),
+        ],
+      );
 
   Widget _header(BuildContext context, DateTime date, bool isToday) {
     Widget navBtn(IconData icon, VoidCallback? onTap, String tip) => Material(
@@ -213,15 +383,19 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                    '${_wdShort[date.weekday - 1]}, ${date.day} '
-                    '${_monShort[date.month - 1]}',
-                    style: AppText.custom(
-                        size: 20,
-                        weight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        letterSpacing: -0.2)),
-                Text(_subtitle(date),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                      '${_wdLong[date.weekday - 1]}, ${date.day} '
+                      '${monthLong(date.month)}',
+                      style: AppText.custom(
+                          size: 19,
+                          weight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                          letterSpacing: -0.2)),
+                ),
+                Text(isToday ? 'Today · read only' : '${date.year} · read only',
                     style: AppText.custom(
                         size: 12.5,
                         weight: FontWeight.w500,
@@ -239,97 +413,6 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
     );
   }
 
-  Widget _sessionsCard(DayRecord rec, DateTime now) {
-    Widget row(AttendanceSession s, bool last) => Container(
-          padding: EdgeInsets.symmetric(vertical: 12.h),
-          decoration: BoxDecoration(
-            border: last
-                ? null
-                : const Border(
-                    bottom: BorderSide(color: AppColors.borderLight)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                        '${attendanceClock(s.start)} – '
-                        '${s.ongoing ? 'now' : attendanceClock(s.end!)}',
-                        style: AppText.custom(
-                            size: 15,
-                            weight: FontWeight.w700,
-                            color: AppColors.textPrimary)),
-                    SizedBox(height: 3.h),
-                    Text(
-                        'Near Edappally → '
-                        '${s.ongoing ? 'checked in' : 'Near Edappally'}',
-                        style: AppText.custom(
-                            size: 13,
-                            weight: FontWeight.w500,
-                            color: AppColors.textPlaceholder)),
-                  ],
-                ),
-              ),
-              Text(attendanceHm(s.length(now)),
-                  style: AppText.custom(
-                      size: 15,
-                      weight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
-            ],
-          ),
-        );
-
-    return _card(
-      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 4.h),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Sessions',
-              style: AppText.custom(
-                  size: 16,
-                  weight: FontWeight.w700,
-                  color: AppColors.textPrimary)),
-          if (rec.sessions.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 12.h),
-              child: Text('No sessions on this day.',
-                  style: AppText.custom(
-                      size: 13.5,
-                      weight: FontWeight.w500,
-                      color: AppColors.textPlaceholder)),
-            )
-          else
-            for (var i = 0; i < rec.sessions.length; i++)
-              row(rec.sessions[i], i == rec.sessions.length - 1),
-        ],
-      ),
-    );
-  }
-
-  Widget _emptyRoute() => Container(
-        width: double.infinity,
-        height: 110.h,
-        decoration: BoxDecoration(
-          color: AppColors.bgScreen,
-          borderRadius: BorderRadius.circular(14.r),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(PhosphorIconsRegular.mapTrifold,
-                size: 24.r, color: AppColors.textPlaceholder),
-            SizedBox(height: 8.h),
-            Text('No route recorded on this day.',
-                style: AppText.custom(
-                    size: 13,
-                    weight: FontWeight.w500,
-                    color: AppColors.textPlaceholder)),
-          ],
-        ),
-      );
-
   Widget _card({required Widget child, EdgeInsetsGeometry? padding}) =>
       Container(
         padding: padding ?? EdgeInsets.all(16.r),
@@ -345,5 +428,22 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
           ],
         ),
         child: child,
+      );
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot(this.color, {this.hollow = false});
+  final Color color;
+  final bool hollow;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 10.r,
+        height: 10.r,
+        decoration: BoxDecoration(
+          color: hollow ? AppColors.white : color,
+          shape: BoxShape.circle,
+          border: Border.all(color: color, width: hollow ? 2 : 0),
+        ),
       );
 }

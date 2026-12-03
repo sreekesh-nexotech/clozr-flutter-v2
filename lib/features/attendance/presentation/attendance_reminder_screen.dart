@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -6,26 +7,29 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
-import 'attendance_permission_prompt.dart';
+import '../application/field_tracking_rules.dart';
+import '../application/providers/field_tracking_providers.dart';
 import 'attendance_step_header.dart';
 
 /// Attendance › step 3 of 3 (design: `assets/image.png`) — offers the
-/// end-of-day check-out reminder, with a preview of the notification. UI
-/// only: "Allow notifications" opens a look-alike of the system prompt
-/// (`notification.png`); the real permission is not requested yet.
-class AttendanceReminderScreen extends StatelessWidget {
+/// end-of-day check-out reminder, with a preview of the notification.
+/// "Allow notifications" raises the real system prompt (Android 13+ / iOS);
+/// the reminder itself is a local notification scheduled at the end of
+/// working hours while checked in. Allow, Don't allow and Skip all finish.
+class AttendanceReminderScreen extends ConsumerWidget {
   const AttendanceReminderScreen({super.key});
 
-  /// Shown in the preview; the real value will come from working hours.
-  static const _workEnd = '6:30 PM';
-
   @override
-  Widget build(BuildContext context) {
-    // Allow, Don't allow and Skip for now all finish the setup.
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ctx = ref.watch(trackingContextProvider).valueOrNull;
+    final end = ctx?.endMinutes;
+    final workEnd = ctx != null && ctx.restricted && end != null
+        ? clockFromMinutes(end)
+        : '6:30 PM';
     void done() => context.push(Routes.attendanceAllSet);
     Future<void> allow() async {
-      final picked = await showNotificationPermissionPrompt(context);
-      if (picked != null && context.mounted) done();
+      await ref.read(locationServiceProvider).requestNotifications();
+      if (context.mounted) done();
     }
 
     return Scaffold(
@@ -68,7 +72,7 @@ class AttendanceReminderScreen extends StatelessWidget {
                             color: AppColors.textCaption,
                             height: 1.45)),
                     SizedBox(height: 22.h),
-                    const _NotificationPreview(time: _workEnd),
+                    _NotificationPreview(time: workEnd),
                   ],
                 ),
               ),

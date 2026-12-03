@@ -5,41 +5,57 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_text_styles.dart';
 
-/// The attendance card at the top of CRM Home (design: `assets/checkin.png`):
-/// a pin tile with a status dot, the state and a hint line, and a navy action
-/// button. Presentation only — the caller owns the state and what the button
-/// does.
+/// The attendance card at the top of CRM Home (designs M1 "Not checked in"
+/// and M2 "Checked in"): a pin tile with a status dot, the state and a hint
+/// line, and either a navy Check in button or — once checked in — a chevron
+/// that opens My Attendance. Presentation only — the caller owns the state
+/// and what the taps do.
 class CheckInCard extends StatelessWidget {
   const CheckInCard({
     super.key,
     this.checkedIn = false,
-    this.workStartLabel = '9:30 AM',
-    this.checkedInAtLabel,
+    this.title,
+    this.subtitle,
+    this.workStartLabel,
+    this.busy = false,
     this.onPressed,
+    this.onTap,
   });
 
-  /// Whether the user has checked in today.
+  /// Whether the user is checked in right now.
   final bool checkedIn;
 
+  /// Overrides the state line ("Checked in · 4h 36m").
+  final String? title;
+
+  /// Overrides the hint line ("Location on · Near Kakkanad").
+  final String? subtitle;
+
   /// Shown while not checked in: "Working hours start …".
-  final String workStartLabel;
+  final String? workStartLabel;
 
-  /// Shown once checked in: "Since …".
-  final String? checkedInAtLabel;
+  /// Check-in in progress: the button shows a spinner.
+  final bool busy;
 
+  /// The Check in button (not checked in).
   final VoidCallback? onPressed;
+
+  /// The whole card (checked in) — opens My Attendance.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final title = checkedIn ? 'Checked in' : 'Not checked in';
-    final subtitle = checkedIn
-        ? (checkedInAtLabel == null
+    final title =
+        this.title ?? (checkedIn ? 'Checked in' : 'Not checked in');
+    final subtitle = this.subtitle ??
+        (checkedIn
             ? 'Have a good day'
-            : 'Since $checkedInAtLabel')
-        : 'Working hours start $workStartLabel';
+            : (workStartLabel == null
+                ? 'Check in when you start work'
+                : 'Working hours start $workStartLabel'));
     final dot = checkedIn ? AppColors.success : const Color(0xFF9CA0A8);
 
-    return Container(
+    final card = Container(
       padding: EdgeInsets.fromLTRB(12.w, 12.h, 12.w, 12.h),
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -89,8 +105,21 @@ class CheckInCard extends StatelessWidget {
             ),
           ),
           SizedBox(width: 8.w),
-          _button(checkedIn ? 'Check out' : 'Check in'),
+          if (checkedIn)
+            Icon(PhosphorIconsRegular.caretRight,
+                size: 18.r, color: AppColors.textMuted)
+          else
+            _button('Check in'),
         ],
+      ),
+    );
+    if (onTap == null) return card;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16.r),
+        child: card,
       ),
     );
   }
@@ -107,12 +136,16 @@ class CheckInCard extends StatelessWidget {
             width: size,
             height: size,
             decoration: BoxDecoration(
-              color: const Color(0xFFEEF0F5),
+              // Green once checked in (M2), blue-grey before (M1).
+              color: checkedIn
+                  ? const Color(0xFFE7F4EC)
+                  : const Color(0xFFEEF2FB),
               borderRadius: BorderRadius.circular(12.r),
             ),
             alignment: Alignment.center,
-            child: Icon(PhosphorIconsFill.mapPin,
-                size: 22.r, color: AppColors.navy),
+            child: Icon(PhosphorIconsRegular.mapPin,
+                size: 22.r,
+                color: checkedIn ? AppColors.success : AppColors.navy),
           ),
           Positioned(
             right: 0,
@@ -137,11 +170,24 @@ class CheckInCard extends StatelessWidget {
       color: AppColors.navy,
       borderRadius: BorderRadius.circular(10.r),
       child: InkWell(
-        onTap: onPressed,
+        onTap: busy ? null : onPressed,
         borderRadius: BorderRadius.circular(10.r),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 9.h),
-          child: Row(
+          child: busy
+              ? SizedBox(
+                  width: 62.w,
+                  height: 17.h,
+                  child: Center(
+                    child: SizedBox(
+                      width: 15.r,
+                      height: 15.r,
+                      child: const CircularProgressIndicator(
+                          strokeWidth: 2, color: AppColors.white),
+                    ),
+                  ),
+                )
+              : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(label,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../attendance/presentation/field_tracking_keeper.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network/app_error.dart';
@@ -149,58 +150,61 @@ class ClozrShell extends ConsumerWidget {
       },
       child: KeyboardVisibility(
         visible: keyboardOpen,
-        child: Scaffold(
-          backgroundColor: AppColors.bgScreen,
-          body: Stack(
-            children: [
-              // Routed screen. Headers stay edge-to-edge under the real status bar
-              // (their own top padding clears it); the bottom SafeArea keeps every
-              // screen's bottom-anchored content (sticky CTAs, list ends) above the
-              // OS gesture/navigation bar on all device sizes. The simulated iOS
-              // status bar and home-indicator from the design canvas are gone — the
-              // real OS draws those.
-              //
-              // While the keyboard is up the screen also becomes tap-to-dismiss:
-              // otherwise there is no way out of a focused field except the search
-              // field's own × chip, and the keyboard sits over half the results.
-              // Translucent, so a tap that lands on something interactive is still
-              // claimed by that child — only dead space reaches this recogniser.
-              Positioned.fill(
-                child: SafeArea(
-                  top: false,
-                  bottom: true,
-                  child: keyboardOpen
-                      ? GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTap: () =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
-                          child: routed,
-                        )
-                      : routed,
-                ),
-              ),
-
-              // Bottom nav (conditional) — lifts itself above the gesture inset.
-              // Hidden while the keyboard is up: the Scaffold shrinks the Stack by
-              // the inset, so a bottom-anchored nav is not covered by the keyboard,
-              // it is glued to the top of it — floating over the list on every
-              // search-open screen.
-              if (meta.showNav && !keyboardOpen)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: ClozrBottomNav(location: location),
+        // Field Pulse: resume / reconnect / reminder upkeep while signed in.
+        child: FieldTrackingKeeper(
+          child: Scaffold(
+            backgroundColor: AppColors.bgScreen,
+            body: Stack(
+              children: [
+                // Routed screen. Headers stay edge-to-edge under the real status bar
+                // (their own top padding clears it); the bottom SafeArea keeps every
+                // screen's bottom-anchored content (sticky CTAs, list ends) above the
+                // OS gesture/navigation bar on all device sizes. The simulated iOS
+                // status bar and home-indicator from the design canvas are gone — the
+                // real OS draws those.
+                //
+                // While the keyboard is up the screen also becomes tap-to-dismiss:
+                // otherwise there is no way out of a focused field except the search
+                // field's own × chip, and the keyboard sits over half the results.
+                // Translucent, so a tap that lands on something interactive is still
+                // claimed by that child — only dead space reaches this recogniser.
+                Positioned.fill(
+                  child: SafeArea(
+                    top: false,
+                    bottom: true,
+                    child: keyboardOpen
+                        ? GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: () =>
+                                FocusManager.instance.primaryFocus?.unfocus(),
+                            child: routed,
+                          )
+                        : routed,
+                  ),
                 ),
 
-              // Drawer.
-              if (drawerOpen)
-                Positioned.fill(child: AppDrawer(location: location)),
+                // Bottom nav (conditional) — lifts itself above the gesture inset.
+                // Hidden while the keyboard is up: the Scaffold shrinks the Stack by
+                // the inset, so a bottom-anchored nav is not covered by the keyboard,
+                // it is glued to the top of it — floating over the list on every
+                // search-open screen.
+                if (meta.showNav && !keyboardOpen)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: ClozrBottomNav(location: location),
+                  ),
 
-              // The toast is NOT here: it lives above the navigator (see
-              // [ToastOverlay] in app.dart), because bottom sheets open on the
-              // root navigator and would otherwise cover it.
-            ],
+                // Drawer.
+                if (drawerOpen)
+                  Positioned.fill(child: AppDrawer(location: location)),
+
+                // The toast is NOT here: it lives above the navigator (see
+                // [ToastOverlay] in app.dart), because bottom sheets open on the
+                // root navigator and would otherwise cover it.
+              ],
+            ),
           ),
         ),
       ),
