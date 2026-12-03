@@ -1,0 +1,10 @@
+{"month": "2026-11", "tracking_since": "2026-10-01",
+ "days": [
+  {"date": "2026-11-13", "day_status": "present", "is_today": true, "open": true, "hours_seconds": 16620, "sessions_count": 1, "first_check_in_at": "2026-11-13T03:54:00Z", "last_check_out_at": null, "is_late": false, "flag_events": []},
+  {"date": "2026-11-12", "day_status": "present", "is_today": false, "open": false, "hours_seconds": 31800, "sessions_count": 2, "first_check_in_at": "2026-11-12T03:53:00Z", "last_check_out_at": "2026-11-12T13:32:00Z", "is_late": false, "flag_events": []},
+  {"date": "2026-11-08", "day_status": "off", "is_today": false, "open": false, "hours_seconds": 0, "sessions_count": 0, "first_check_in_at": null, "last_check_out_at": null, "is_late": false, "flag_events": []},
+  {"date": "2026-11-07", "day_status": "incomplete", "is_today": false, "open": false, "hours_seconds": 36720, "sessions_count": 1, "first_check_in_at": "2026-11-07T04:01:00Z", "last_check_out_at": "2026-11-07T15:00:00Z", "is_late": true, "flag_events": [{"kind": "auto", "at": "2026-11-07T15:00:00Z"}]},
+  {"date": "2026-11-05", "day_status": "none", "is_today": false, "open": false, "hours_seconds": 0, "sessions_count": 0, "first_check_in_at": null, "last_check_out_at": null, "is_late": false, "flag_events": []},
+  {"date": "bad", "day_status": "present"}
+ ],
+ "generated_at": "2026-11-13T10:40:00Z"}

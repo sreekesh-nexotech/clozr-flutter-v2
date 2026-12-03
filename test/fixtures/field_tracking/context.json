@@ -1,0 +1,5 @@
+{"today": "2026-11-13", "now": "2026-11-13T10:40:00Z", "now_minutes": 970, "timezone": "Asia/Kolkata", "first_day": "2026-10-01",
+ "teams": [{"team_id": "t-1", "name": "Kochi Field Sales"}],
+ "settings": {"restricted": true, "source": "work_timing", "working_days": [1,2,3,4,5,6], "start_minutes": 570, "end_minutes": 1110, "late_after_minutes": 15, "auto_checkout_after_minutes": 120},
+ "viewer": {"user_id": "u-1", "is_tracked": true, "can_view_team": false, "can_export": false, "can_manage_sites": false},
+ "generated_at": "2026-11-13T10:40:00Z"}

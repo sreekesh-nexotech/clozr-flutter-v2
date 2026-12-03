@@ -425,4 +425,19 @@ class ApiEndpoints {
   static String recordFormSubmission(String id) => '$_rf/submissions/$id/';
   static String recordFormAction(String id, String action) =>
       '$_rf/submissions/$id/$action/';
+
+  // Field Pulse — the tracked member's own attendance, GPS and place visits.
+  static const _ft = '/field-tracking';
+  static const ftContext = '$_ft/context/';
+  static const ftStatus = '$_ft/me/status/';
+  static const ftCheckIn = '$_ft/me/check-in/';
+  static const ftCheckOut = '$_ft/me/check-out/';
+  static const ftPoints = '$_ft/me/points/';
+  static const ftDay = '$_ft/me/day/';
+  static const ftMonth = '$_ft/me/month/';
+  static const ftNearby = '$_ft/me/nearby/';
+  static const ftVisits = '$_ft/me/visits/';
+  static const ftVisitCheckIn = '$_ft/me/visits/check-in/';
+  static const ftVisitCheckOut = '$_ft/me/visits/check-out/';
+  static const ftSites = '$_ft/sites/';
 }

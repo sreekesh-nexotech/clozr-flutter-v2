@@ -1,0 +1,9 @@
+{"origin": {"lat": 10.0159, "lng": 76.3419}, "radius_m": 5000,
+ "leads": [
+  {"lead_id": "l-14", "name": "Anjali Varghese", "organization_name": "", "mobile_no": "9847000014", "mobile_country_code": "+91", "address": "Kakkanad, Kochi", "status": {"name": "Qualified", "color": "#1250d7"}, "is_converted": false, "lat": 10.016, "lng": 76.342, "distance_m": 18, "last_visited_at": "2026-11-12T04:10:00Z", "visited_today": false},
+  {"lead_id": "", "name": "broken", "lat": 1, "lng": 2}
+ ],
+ "sites": [
+  {"site_id": "5d9e8f7a-0000-4000-8000-000000000009", "name": "Kakkanad depot", "address": "Infopark Rd", "radius_m": 150, "lat": 10.0159, "lng": 76.3419, "distance_m": 0, "last_visited_at": null, "visited_today": true}
+ ],
+ "generated_at": "2026-11-13T10:40:00Z"}

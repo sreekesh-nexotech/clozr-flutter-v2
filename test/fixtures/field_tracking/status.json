@@ -1,0 +1,8 @@
+{
+  "tracking_enabled": true,
+  "open_session": {"session_id": "6f1c2a4e-1b7d-4c55-9a6e-0f1b2c3d4e5f", "local_date": "2026-11-13", "checked_in_at": "2026-11-13T08:22:00Z", "check_in_place": "Near Palarivattom, Kochi", "checked_out_at": null, "end_reason": "", "last_point_at": "2026-11-13T09:10:00Z"},
+  "open_visit": {"visit_id": "a1b2c3d4-0000-4000-8000-000000000001", "target_type": "site", "site_id": "5d9e8f7a-0000-4000-8000-000000000009", "lead_id": null, "target_name": "Kakkanad depot", "target_lat": 10.0159, "target_lng": 76.3419, "radius_m": 150, "local_date": "2026-11-13", "checked_in_at": "2026-11-13T09:00:00Z", "checked_out_at": null, "duration_seconds": 600, "distance_m": 14, "check_in_accuracy_m": 9.5, "is_mock": false, "end_reason": ""},
+  "today": "2026-11-13",
+  "window": {"source": "work_timing", "is_open": true, "timezone": "Asia/Kolkata", "opens_at": "2026-11-13T04:00:00Z", "closes_at": "2026-11-13T13:15:00Z"},
+  "config": {"sample_interval_seconds": 30, "upload_interval_seconds": 60, "max_points_per_batch": 500, "stop_radius_m": 150, "stop_min_minutes": 15, "gap_minutes": 10, "needs_attention_minutes": 15, "lead_visit_radius_m": 200}
+}

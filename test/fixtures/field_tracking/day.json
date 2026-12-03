@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-12",
+  "user": {"user_id": "u-1", "name": "Arjun Menon", "email": "arjun@example.com", "teams": [], "manager": null},
+  "is_live": false,
+  "day_status": "present",
+  "tracking_since": "2026-10-01",
+  "summary": {"status": "checked_out", "location_sharing": {"state": "on", "since": "2026-11-12T03:53:00Z"},
+              "first_check_in_at": "2026-11-12T03:53:00Z", "last_check_out_at": "2026-11-12T13:32:00Z", "is_late": false,
+              "hours_seconds": 31800, "sessions_count": 2,
+              "last_seen": {"at": "2026-11-12T13:32:00Z", "lat": 9.9672, "lng": 76.3185, "accuracy_m": 12, "place": "Near Vyttila"},
+              "flags": [], "flag_events": [{"kind": "lowacc", "at": "2026-11-12T03:53:00Z", "accuracy_m": 140}],
+              "last_end_reason": "manual", "open_session_id": null},
+  "stats": {"hours_seconds": 31800, "sessions_count": 2, "stops_count": 2, "first_check_in_at": "2026-11-12T03:53:00Z", "is_late": false,
+            "last_check_out_at": "2026-11-12T13:32:00Z", "time_without_location_seconds": 0, "visits_count": 1},
+  "timeline": [
+    {"type": "check_in", "at": "2026-11-12T03:53:00Z", "lat": 10.0159, "lng": 76.3419, "accuracy_m": 140, "place": "Near Kakkanad", "session_id": "s-1"},
+    {"type": "stop", "number": 1, "started_at": "2026-11-12T04:00:00Z", "ended_at": "2026-11-12T06:00:00Z", "duration_seconds": 7200, "lat": 10.0159, "lng": 76.3419, "place": "Near Kakkanad", "session_id": "s-1"},
+    {"type": "visit", "visit_id": "v-1", "target_type": "lead", "site_id": null, "lead_id": "l-14", "target_name": "Anjali Varghese", "target_lat": 10.016, "target_lng": 76.342, "radius_m": 200, "local_date": "2026-11-12", "checked_in_at": "2026-11-12T04:10:00Z", "checked_out_at": "2026-11-12T05:00:00Z", "duration_seconds": 3000, "distance_m": 22, "check_in_accuracy_m": 8, "is_mock": false, "end_reason": "manual", "started_at": "2026-11-12T04:10:00Z", "ended_at": "2026-11-12T05:00:00Z", "session_id": "s-1"},
+    {"type": "move", "started_at": "2026-11-12T06:00:00Z", "ended_at": "2026-11-12T06:40:00Z", "duration_seconds": 2400, "distance_m": 9800, "session_id": "s-1"},
+    {"type": "check_out", "at": "2026-11-12T07:47:00Z", "lat": 9.9985, "lng": 76.2950, "place": "Near Kaloor", "end_reason": "manual", "session_id": "s-1"},
+    {"type": "break", "started_at": "2026-11-12T07:47:00Z", "ended_at": "2026-11-12T08:36:00Z", "duration_seconds": 2940},
+    {"type": "check_in", "at": "2026-11-12T08:36:00Z", "lat": 9.9985, "lng": 76.2950, "accuracy_m": 10, "place": "Near Kaloor", "session_id": "s-2"},
+    {"type": "gap", "started_at": "2026-11-12T10:00:00Z", "ended_at": "2026-11-12T10:20:00Z", "duration_seconds": 1200, "is_ongoing": false, "reason": "No location for 20 min", "session_id": "s-2"},
+    {"type": "check_out", "at": "2026-11-12T13:32:00Z", "lat": 9.9672, "lng": 76.3185, "place": "Near Vyttila", "end_reason": "manual", "session_id": "s-2"}
+  ],
+  "visits": [{"visit_id": "v-1", "target_type": "lead", "site_id": null, "lead_id": "l-14", "target_name": "Anjali Varghese", "target_lat": 10.016, "target_lng": 76.342, "radius_m": 200, "local_date": "2026-11-12", "checked_in_at": "2026-11-12T04:10:00Z", "checked_out_at": "2026-11-12T05:00:00Z", "duration_seconds": 3000, "distance_m": 22, "check_in_accuracy_m": 8, "is_mock": false, "end_reason": "manual"}],
+  "route": [[[10.0159, 76.3419], [10.0050, 76.3100], [9.9985, 76.2950]], [[9.9985, 76.2950], [9.9800, 76.3050]], [], [[9.9750, 76.3100], [9.9672, 76.3185]]],
+  "gaps": [{"from": [9.9800, 76.3050], "to": [9.9750, 76.3100]}],
+  "window": {"opens_at": "2026-11-12T04:00:00Z", "late_after": "2026-11-12T04:15:00Z", "closes_at": "2026-11-12T13:15:00Z"},
+  "generated_at": "2026-11-13T10:40:00Z"
+}

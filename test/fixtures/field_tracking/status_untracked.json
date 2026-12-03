@@ -1,0 +1,2 @@
+{"tracking_enabled": false, "open_session": null, "open_visit": null, "today": "2026-11-13", "window": null,
+ "config": {"sample_interval_seconds": 30, "upload_interval_seconds": 60, "max_points_per_batch": 500, "stop_radius_m": 150, "stop_min_minutes": 15, "gap_minutes": 10, "needs_attention_minutes": 15, "lead_visit_radius_m": 200}}
