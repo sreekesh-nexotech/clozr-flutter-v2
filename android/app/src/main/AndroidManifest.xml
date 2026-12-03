@@ -4,6 +4,8 @@
          reload), which is why a release build silently ships with no network
          permission and every request fails on a real install. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Channels (team chat): recording a voice note. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Push notifications (FCM). On Android 13+ the system only shows a
          notification once the user has granted this at runtime; the app asks
