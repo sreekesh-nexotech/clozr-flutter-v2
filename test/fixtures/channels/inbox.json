@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "conversation_id": "7d1c0d1e-0000-4000-8000-000000000001", "kind": "direct", "title": "", "description": "",
+      "direct_peer": {"user_id": "u-am", "name": "Anjana Menon", "avatar": null, "designation": "Sales Manager", "is_active": true},
+      "member_count": 2, "my_role": "admin", "retention_days": null,
+      "last_seq": 42, "last_read_seq": 40, "unread_count": 2, "unread_mentions": 1,
+      "muted_until": null,
+      "last_message": {"message_id": "m-42", "seq": 42, "kind": "user",
+        "sender": {"user_id": "u-am", "name": "Anjana Menon", "avatar": null, "designation": null, "is_active": true},
+        "body": "see #[0]", "system_payload": null, "has_attachments": false, "deleted": false,
+        "created_at": "2026-12-02T09:05:00+00:00"},
+      "last_message_at": "2026-12-02T09:05:00+00:00", "created_at": "2026-01-12T10:00:00+00:00"
+    },
+    {
+      "conversation_id": "7d1c0d1e-0000-4000-8000-000000000002", "kind": "group", "title": "sales-team",
+      "description": "Pipeline, follow-ups and quote approvals", "direct_peer": null,
+      "member_count": 9, "my_role": "member", "retention_days": 90,
+      "last_seq": 12, "last_read_seq": 12, "unread_count": 0, "unread_mentions": 0,
+      "muted_until": "2099-01-01T00:00:00+00:00", "last_message": null,
+      "last_message_at": "2026-12-01T09:05:00+00:00", "created_at": "2026-01-12T10:00:00+00:00"
+    },
+    {"kind": "group", "title": "broken row without id"}
+  ],
+  "next": "2026-12-02T10:00:00+00:00|381"
+}

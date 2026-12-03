@@ -1,0 +1,37 @@
+{
+  "results": [
+    {
+      "message_id": "m-42", "conversation_id": "c-1", "seq": 42, "kind": "user",
+      "sender": {"user_id": "u-am", "name": "Asha Rao", "avatar": null, "designation": "Sales", "is_active": true},
+      "body": "Can you check #[0] before the call? @Ravi",
+      "system_payload": null,
+      "reply_to": {"message_id": "m-40", "seq": 40, "sender": {"user_id": "u-rk", "name": "Ravi"}, "body": "first 120 chars", "deleted": false},
+      "attachments": [{"attachment_id": "a-1", "kind": "image", "status": "ready", "name": "site.jpg",
+                       "mime_type": "image/jpeg", "size_bytes": 81234, "duration_ms": null,
+                       "url": "https://cdn.example/site.jpg?token=x", "url_expires_at": 1764670000}],
+      "links": [{"record_type": "project", "record_id": "p-1", "token": "projects", "type_label": "Project",
+                 "state": "visible", "title": "Website revamp", "context": "", "status": "In progress"}],
+      "mentioned_user_ids": ["u-rk"],
+      "reactions": [{"emoji": "👍", "count": 2, "user_ids": ["u-am", "u-me"], "me": true}],
+      "client_id": "c-171234", "edited_at": null, "deleted_at": null, "deleted_by_admin": false,
+      "created_at": "2026-12-02T09:12:00+00:00"
+    },
+    {
+      "message_id": "m-41", "conversation_id": "c-1", "seq": 41, "kind": "system",
+      "sender": null, "body": "", "system_payload": {"event": "renamed", "title": "sales-team", "actor_id": "u-am"},
+      "reply_to": null, "attachments": [], "links": [], "mentioned_user_ids": [], "reactions": [],
+      "client_id": null, "edited_at": null, "deleted_at": null, "deleted_by_admin": false,
+      "created_at": "2026-12-02T09:10:00+00:00"
+    },
+    {
+      "message_id": "m-43", "conversation_id": "c-1", "seq": 43, "kind": "user",
+      "sender": {"user_id": "u-me", "name": "Manoj"}, "body": "", "system_payload": null, "reply_to": null,
+      "attachments": [], "links": [{"record_type": "lead", "record_id": "l-9", "token": "leads", "type_label": "Lead", "state": "restricted", "title": "", "context": "", "status": ""}],
+      "mentioned_user_ids": [], "reactions": [],
+      "client_id": null, "edited_at": "2026-12-02T09:20:00+00:00", "deleted_at": "2026-12-02T09:21:00+00:00", "deleted_by_admin": true,
+      "created_at": "2026-12-02T09:15:00+00:00"
+    }
+  ],
+  "has_more_before": true,
+  "has_more_after": false
+}

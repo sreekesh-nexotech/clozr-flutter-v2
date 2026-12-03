@@ -267,8 +267,18 @@ class ApiService {
       _run(() => _dio.delete<dynamic>(path, data: body), quiet: quiet);
 
   /// Multipart upload (attachments, call recordings).
-  Future<dynamic> postForm(String path, FormData form) =>
-      _run(() => _dio.post<dynamic>(path, data: form));
+  ///
+  /// [onSendProgress] reports upload progress; [background] works as on
+  /// [post] (no refresh tick, no toast — the caller shows its own state).
+  Future<dynamic> postForm(String path, FormData form,
+          {ProgressCallback? onSendProgress, bool background = false}) =>
+      _run(
+          () => _dio.post<dynamic>(path,
+              data: form,
+              onSendProgress: onSendProgress,
+              options: Options(sendTimeout: const Duration(minutes: 5))),
+          quiet: background,
+          countsAsWrite: !background);
 
   /// Authenticated binary download (the WhatsApp media proxy and similar) —
   /// separate from [_run] because a caller here needs the response headers
