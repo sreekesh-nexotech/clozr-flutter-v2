@@ -15,6 +15,7 @@ import '../../accounting/application/providers/accounting_providers.dart';
 import '../../approvals/application/providers/approvals_providers.dart';
 import '../../approvals/presentation/components/approval_parts.dart';
 import '../../auth/application/providers/auth_providers.dart';
+import '../../channels/application/providers/channels_providers.dart';
 import '../../onboarding/application/tour_controller.dart';
 import '../application/providers/shell_providers.dart';
 import '../domain/nav_catalog.dart';
@@ -238,6 +239,7 @@ class AppDrawer extends ConsumerWidget {
                             active ? AppColors.navy : AppColors.textSecondary)),
               ),
               if (e.key == approvalsNavKey) const _ApprovalsBadge(),
+              if (e.key == channelsNavKey) const _ChannelsBadge(),
               if (isGroup)
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -474,6 +476,15 @@ class _ApprovalsBadge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => ApprovalCountDot(
       count: ref.watch(approvalCountsProvider).valueOrNull?.pendingForMe ?? 0);
+}
+
+/// Unread Channels messages (team chat). Nothing while zero.
+class _ChannelsBadge extends ConsumerWidget {
+  const _ChannelsBadge();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ApprovalCountDot(
+      count: ref.watch(channelsUnreadProvider.select((u) => u.unreadMessages)));
 }
 
 /// Placeholder rows shown only while the very first `/auth/me/modules/` fetch

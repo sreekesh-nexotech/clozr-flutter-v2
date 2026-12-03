@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../features/channels/presentation/channels_realtime_gate.dart';
 import '../features/onboarding/presentation/tour_layer.dart';
 import '../features/shell/presentation/notification_banner.dart';
 import '../features/shell/presentation/offline_banner.dart';
@@ -40,6 +41,8 @@ class ClozrApp extends StatelessWidget {
               child: Stack(
                 children: [
                   child ?? const SizedBox.shrink(),
+                  // Channels' live socket: connects while signed in.
+                  const ChannelsRealtimeGate(),
                   const OfflineBanner(),
                   // Product tours — below the toast so a toast stays readable
                   // over a spotlight.

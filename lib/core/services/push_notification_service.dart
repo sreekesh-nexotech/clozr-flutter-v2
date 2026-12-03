@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/router/app_router.dart';
 import '../../features/auth/application/providers/auth_providers.dart';
+import '../../features/channels/application/channels_push.dart';
 import '../../features/notifications/application/notification_navigator.dart';
 import '../../features/notifications/application/providers/notification_banner_provider.dart';
 import '../../features/notifications/domain/entities/app_notification.dart';
@@ -183,6 +184,16 @@ class PushNotificationService {
 
   /// A push while the app is open → the in-app banner.
   Future<void> _onForegroundMessage(RemoteMessage m) async {
+    if (isTeamChatPush(m.data)) {
+      refreshChannelsAfterPush(_container);
+      final cid = m.data['conversation_id'].toString();
+      if (!shouldBannerTeamChatPush(_container, cid)) return;
+      announceNotification(
+          _container,
+          teamChatBannerFromPush(m.data,
+              title: m.notification?.title, body: m.notification?.body));
+      return;
+    }
     final n = await _toNotification(m);
     if (n == null) return;
     announceNotification(_container, n);
@@ -199,6 +210,10 @@ class PushNotificationService {
   }
 
   Future<void> _openFromMessage(RemoteMessage m) async {
+    if (isTeamChatPush(m.data)) {
+      await appRouter.push(channelRouteFor(m.data['conversation_id'].toString()));
+      return;
+    }
     final n = await _toNotification(m);
     if (n == null) return;
     _container.read(incomingNotificationProvider.notifier).markSeen(n);
