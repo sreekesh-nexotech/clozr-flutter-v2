@@ -38,13 +38,12 @@ class FieldTrackingRemoteDataSource {
   /// retries on its own.
   Future<PointsResult> uploadPoints(String sessionId, List<TrackPoint> points,
       {DeviceLocationState? deviceState}) async {
-    final body = _map(await _api.post(ApiEndpoints.ftPoints,
-        background: true,
-        body: {
-          'session_id': sessionId,
-          if (deviceState != null) 'device_state': deviceState.toJson(),
-          'points': [for (final p in points) p.toJson()],
-        }));
+    final body =
+        _map(await _api.post(ApiEndpoints.ftPoints, background: true, body: {
+      'session_id': sessionId,
+      if (deviceState != null) 'device_state': deviceState.toJson(),
+      'points': [for (final p in points) p.toJson()],
+    }));
     return (
       received: _int(body['received']),
       accepted: _int(body['accepted']),
@@ -52,12 +51,11 @@ class FieldTrackingRemoteDataSource {
     );
   }
 
-  Future<DayDetail> day([String? date]) async => mapDay(_map(await _api.get(
-      ApiEndpoints.ftDay,
-      query: date == null ? null : {'date': date})));
+  Future<DayDetail> day([String? date]) async => mapDay(_map(await _api
+      .get(ApiEndpoints.ftDay, query: date == null ? null : {'date': date})));
 
-  Future<MonthAttendance> month([String? month]) async => mapMonth(_map(
-      await _api.get(ApiEndpoints.ftMonth,
+  Future<MonthAttendance> month([String? month]) async =>
+      mapMonth(_map(await _api.get(ApiEndpoints.ftMonth,
           query: month == null ? null : {'month': month})));
 
   Future<NearbyPlaces> nearby(
@@ -127,7 +125,8 @@ class FieldTrackingRemoteDataSource {
   static double? _double(Object? v) =>
       v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
   static String _str(Object? v) => v is String ? v : '';
-  static String? _strOrNull(Object? v) => v is String && v.isNotEmpty ? v : null;
+  static String? _strOrNull(Object? v) =>
+      v is String && v.isNotEmpty ? v : null;
   static bool _bool(Object? v) => v == true;
   static DateTime? _date(Object? v) =>
       v is String && v.isNotEmpty ? DateTime.tryParse(v)?.toUtc() : null;
@@ -254,7 +253,10 @@ class FieldTrackingRemoteDataSource {
       timezone: _str(m['timezone']),
       restricted: _bool(s['restricted']),
       workingDays: days is List
-          ? [for (final d in days) if (_intOrNull(d) case final int i) i]
+          ? [
+              for (final d in days)
+                if (_intOrNull(d) case final int i) i
+            ]
           : const [1, 2, 3, 4, 5, 6],
       startMinutes: _intOrNull(s['start_minutes']),
       endMinutes: _intOrNull(s['end_minutes']),

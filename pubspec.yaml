@@ -103,6 +103,21 @@ dependencies:
   webview_flutter: ^4.10.0
   firebase_core: ^3.6.0
   firebase_messaging: ^15.1.3
+  # Field Pulse GPS. HELD at 13.x with geolocator_android 4.6.1 (see the
+  # override below): every later geolocator_android reads
+  # `flutter.compileSdkVersion` in its Gradle script, which the pinned
+  # Flutter 3.24.5 Gradle plugin does not expose ("Could not get unknown
+  # property 'flutter'"). Same wall as sentry_flutter above.
+  geolocator: ^13.0.2
+  permission_handler: ^12.0.3
+  google_maps_flutter: ^2.10.1
+  flutter_local_notifications: ^19.5.0
+  uuid: ^4.6.0
+  timezone: ^0.10.1
+
+dependency_overrides:
+  # See geolocator above. Drop when the Flutter pin is lifted.
+  geolocator_android: 4.6.1
 
 dev_dependencies:
   flutter_test:

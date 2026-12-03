@@ -19,8 +19,7 @@ class FieldTrackingApiRepository implements FieldTrackingRepository {
   Future<TrackingSession> checkIn(LocationFix fix) => _remote.checkIn(fix);
 
   @override
-  Future<TrackingSession> checkOut([LocationFix? fix]) =>
-      _remote.checkOut(fix);
+  Future<TrackingSession> checkOut([LocationFix? fix]) => _remote.checkOut(fix);
 
   @override
   Future<PointsResult> uploadPoints(String sessionId, List<TrackPoint> points,
@@ -44,8 +43,7 @@ class FieldTrackingApiRepository implements FieldTrackingRepository {
       _remote.visitCheckIn(fix, siteId: siteId, leadId: leadId);
 
   @override
-  Future<Visit> visitCheckOut([LocationFix? fix]) =>
-      _remote.visitCheckOut(fix);
+  Future<Visit> visitCheckOut([LocationFix? fix]) => _remote.visitCheckOut(fix);
 
   @override
   Future<List<Visit>> visits([String? date]) => _remote.visits(date);
@@ -82,8 +80,7 @@ class FieldTrackingUnavailableRepository implements FieldTrackingRepository {
       throw _off;
 
   @override
-  Future<DayDetail> day([String? date]) async =>
-      DayDetail(date: date ?? '');
+  Future<DayDetail> day([String? date]) async => DayDetail(date: date ?? '');
 
   @override
   Future<MonthAttendance> month([String? month]) async =>

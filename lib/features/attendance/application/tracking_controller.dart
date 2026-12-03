@@ -3,28 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/application/providers/auth_providers.dart';
 import '../domain/entities/field_tracking.dart';
 import '../domain/repositories/field_tracking_repository.dart';
+import 'tracking_hooks.dart';
 import 'providers/field_tracking_providers.dart';
-
-/// Hooks the tracking engine (GPS stream + upload queue) hangs off. The
-/// controller calls them after the server confirms a check-in or check-out,
-/// and on every status read so the engine follows a session opened or closed
-/// elsewhere (another phone, an admin, the auto check-out sweep).
-abstract class TrackingHooks {
-  Future<void> sessionStarted(TrackingStatus status);
-  Future<void> sessionEnded();
-}
-
-class NoTrackingHooks implements TrackingHooks {
-  const NoTrackingHooks();
-  @override
-  Future<void> sessionStarted(TrackingStatus status) async {}
-  @override
-  Future<void> sessionEnded() async {}
-}
-
-/// Replaced by the real engine once location packages are wired in.
-final trackingHooksProvider =
-    Provider<TrackingHooks>((ref) => const NoTrackingHooks());
 
 /// The member's live Field Pulse state: whether they are tracked, the open
 /// day session, the open place visit, and the server's window and config.
@@ -90,10 +70,10 @@ class TrackingController extends StateNotifier<AsyncValue<TrackingStatus>> {
 
   Future<Visit> visitCheckIn(LocationFix fix,
       {String? siteId, String? leadId}) async {
-    final visit =
-        await _repo.visitCheckIn(fix, siteId: siteId, leadId: leadId);
+    final visit = await _repo.visitCheckIn(fix, siteId: siteId, leadId: leadId);
     final base = current;
-    if (mounted && base != null) state = AsyncData(base.copyWith(openVisit: visit));
+    if (mounted && base != null)
+      state = AsyncData(base.copyWith(openVisit: visit));
     _onChanged();
     return visit;
   }
@@ -101,15 +81,17 @@ class TrackingController extends StateNotifier<AsyncValue<TrackingStatus>> {
   Future<Visit> visitCheckOut([LocationFix? fix]) async {
     final visit = await _repo.visitCheckOut(fix);
     final base = current;
-    if (mounted && base != null) state = AsyncData(base.copyWith(clearVisit: true));
+    if (mounted && base != null)
+      state = AsyncData(base.copyWith(clearVisit: true));
     _onChanged();
     return visit;
   }
 }
 
 /// Starts fresh for each signed-in user.
-final trackingControllerProvider = StateNotifierProvider<TrackingController,
-    AsyncValue<TrackingStatus>>((ref) {
+final trackingControllerProvider =
+    StateNotifierProvider<TrackingController, AsyncValue<TrackingStatus>>(
+        (ref) {
   ref.watch(sessionControllerProvider.select((s) => s.user?.id));
   return TrackingController(
     ref.watch(fieldTrackingRepositoryProvider),

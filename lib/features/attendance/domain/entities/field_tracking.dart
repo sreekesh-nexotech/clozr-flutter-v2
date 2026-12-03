@@ -332,7 +332,11 @@ class DayFlag extends Equatable {
 /// Where the phone was last seen.
 class LastSeen extends Equatable {
   const LastSeen(
-      {this.at, required this.lat, required this.lng, this.accuracyM, this.place = ''});
+      {this.at,
+      required this.lat,
+      required this.lng,
+      this.accuracyM,
+      this.place = ''});
 
   final DateTime? at;
   final double lat;
@@ -681,7 +685,10 @@ class FieldSite extends Equatable {
 
 class NearbyPlaces extends Equatable {
   const NearbyPlaces(
-      {this.origin, this.radiusM = 5000, this.leads = const [], this.sites = const []});
+      {this.origin,
+      this.radiusM = 5000,
+      this.leads = const [],
+      this.sites = const []});
 
   final GeoPoint? origin;
   final int radiusM;

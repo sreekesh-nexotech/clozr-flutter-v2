@@ -6,6 +6,16 @@
 	     note. iOS rejects the app at review time without a usage string. -->
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose photos to attach to a note.</string>
+	<!-- Field Pulse: location is read only while the member is checked in
+	     for the day, and stops at check-out. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Clozr uses your location to check you in and out, and to check you in at places you visit.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>While you are checked in, Clozr shares your location with your manager, even with the app closed. It stops when you check out.</string>
+	<!-- Google Maps SDK key, from the gitignored ios/Flutter/MapsKey.xcconfig
+	     (GOOGLE_MAPS_API_KEY = ...). Empty means maps show a placeholder. -->
+	<key>GMSApiKey</key>
+	<string>$(GOOGLE_MAPS_API_KEY)</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -37,6 +47,7 @@
 	     and the Push Notifications capability enabled on the App ID. -->
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>location</string>
 		<string>fetch</string>
 		<string>remote-notification</string>
 	</array>

@@ -6,7 +6,12 @@ import '../../../auth/application/providers/auth_providers.dart';
 import '../../domain/entities/field_tracking.dart';
 import '../../domain/repositories/field_tracking_repository.dart';
 import '../../infrastructure/data_sources/remote/field_tracking_remote_ds.dart';
+import '../../infrastructure/location/location_service.dart';
+import '../../infrastructure/location/point_queue.dart';
+import '../../infrastructure/location/tracking_engine.dart';
+import '../../infrastructure/notifications/checkout_reminder.dart';
 import '../../infrastructure/repositories/field_tracking_api_repository.dart';
+import '../tracking_hooks.dart';
 
 /// DI seam: API-backed when a base URL is configured; otherwise Field Pulse is
 /// off (the member reads as not tracked and check-in stays hidden).
@@ -45,3 +50,35 @@ void invalidateFieldTrackingViews(Ref ref) {
   ref.invalidate(myDayProvider);
   ref.invalidate(myMonthProvider);
 }
+
+final locationServiceProvider =
+    Provider<LocationService>((ref) => LocationService());
+
+final pointQueueProvider = Provider<PointQueue>((ref) => PointQueue());
+
+/// GPS recording + batched uploads. One per signed-in user.
+final trackingEngineProvider = Provider<TrackingEngine>((ref) {
+  ref.watch(sessionControllerProvider.select((s) => s.user?.id));
+  final engine = TrackingEngine(() => ref.read(fieldTrackingRepositoryProvider),
+      ref.watch(locationServiceProvider), ref.watch(pointQueueProvider));
+  ref.onDispose(engine.dispose);
+  return engine;
+});
+
+/// What the controller drives after a check-in / check-out. Tests override
+/// this with [NoTrackingHooks].
+final trackingHooksProvider =
+    Provider<TrackingHooks>((ref) => ref.watch(trackingEngineProvider));
+
+/// Field sites and pinned leads near the member, nearest first. Uses a fresh
+/// GPS fix when one is at hand, else the server's last uploaded position.
+/// Needs an open day session (the server answers 409 otherwise).
+final nearbyPlacesProvider =
+    FutureProvider.autoDispose<NearbyPlaces>((ref) async {
+  final fix = await ref.read(locationServiceProvider).fixIfAvailable();
+  return ref.watch(fieldTrackingRepositoryProvider).nearby(fix: fix);
+});
+
+/// The local "Still checked in" reminder.
+final checkoutReminderProvider =
+    Provider<CheckoutReminder>((ref) => CheckoutReminder());

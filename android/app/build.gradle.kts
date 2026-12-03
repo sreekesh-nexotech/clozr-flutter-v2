@@ -18,6 +18,14 @@ val keystoreProperties = Properties().apply {
     if (hasReleaseKeystore) keystorePropertiesFile.inputStream().use { load(it) }
 }
 
+// Google Maps SDK key (Field Pulse maps) from the gitignored local.properties:
+// `MAPS_API_KEY=...`. A missing key still builds; the map then shows a
+// placeholder.
+val localProperties = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.nexotech.clozrapp"
 
@@ -35,6 +43,8 @@ android {
     ndkVersion = "27.0.12077973"
 
     compileOptions {
+        // flutter_local_notifications uses java.time on old Android versions.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -65,6 +75,8 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["mapsApiKey"] =
+            localProperties.getProperty("MAPS_API_KEY") ?: ""
     }
 
     signingConfigs {
@@ -109,4 +121,8 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
