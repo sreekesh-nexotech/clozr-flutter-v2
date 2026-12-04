@@ -89,8 +89,10 @@ void main() {
     expect(clockFromMinutes(0), '12:00 AM');
     expect(isoDate(DateTime(2026, 3, 4)), '2026-03-04');
     expect(isoMonth(DateTime(2026, 11, 13)), '2026-11');
-    expect(placeLabel(''), 'Locating…');
-    expect(placeLabel('Near Kakkanad'), 'Near Kakkanad');
+    expect(placeLabel(['']), 'Locating…');
+    expect(placeLabel(['', null], located: true), 'Location found');
+    expect(placeLabel(['Near Kakkanad', 'Near Palayam']), 'Near Kakkanad');
+    expect(placeLabel(['  ', 'Near Palayam']), 'Near Palayam');
   });
 
   test('updated ago', () {

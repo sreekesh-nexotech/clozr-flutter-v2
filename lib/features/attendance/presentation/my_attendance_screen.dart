@@ -492,7 +492,8 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
     final updatedAt = [seen?.at, fixAt]
         .whereType<DateTime>()
         .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
-    final place = placeLabel(seen?.place ?? open?.checkInPlace ?? '');
+    final place = placeLabel([seen?.place, open?.checkInPlace],
+        located: seen != null || d.lastFix != null);
 
     final total = totalToday(
         dayHoursSeconds: day?.hoursSeconds ?? 0,
@@ -790,7 +791,8 @@ class CheckOutSheet extends StatelessWidget {
         now: now);
     // Before the day loads, the open session is the whole day so far.
     final shownTotal = total < open.length(now) ? open.length(now) : total;
-    final place = placeLabel(day?.lastSeen?.place ?? open.checkInPlace);
+    final place = placeLabel([day?.lastSeen?.place, open.checkInPlace],
+        located: day?.lastSeen != null);
 
     Widget tile(String label, String value) => Expanded(
           child: Container(

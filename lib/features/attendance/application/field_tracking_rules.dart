@@ -106,9 +106,16 @@ String updatedAgo(DateTime? at, DateTime now) {
   return 'Updated $h h ago';
 }
 
-/// A server place label, or "Locating…" while the server is still naming it.
-/// The server sends "Near X"; it is shown as-is.
-String placeLabel(String place) => place.trim().isEmpty ? 'Locating…' : place;
+/// The first named place in [places] (newest first: last seen, then the
+/// check-in place). The server sends "Near X" and names a place a moment after
+/// the fix, so an empty label is normal: with a position ([located]) that
+/// reads "Location found", without one "Locating…".
+String placeLabel(Iterable<String?> places, {bool located = false}) {
+  for (final p in places) {
+    if (p != null && p.trim().isNotEmpty) return p.trim();
+  }
+  return located ? 'Location found' : 'Locating…';
+}
 
 /// Whether a GPS fix is good enough to pin a lead to where the member stands.
 bool goodEnoughToPin(LocationFix fix) =>

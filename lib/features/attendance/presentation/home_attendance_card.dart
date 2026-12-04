@@ -92,14 +92,15 @@ class _HomeAttendanceCardState extends ConsumerState<HomeAttendanceCard> {
               generatedAt: day.generatedAt,
               open: open,
               now: now);
-      final place = day?.lastSeen?.place ?? open.checkInPlace;
+      final place = placeLabel([day?.lastSeen?.place, open.checkInPlace],
+          located: day?.lastSeen != null);
       final visit = status.openVisit;
       card = CheckInCard(
         checkedIn: true,
         title: 'Checked in · ${formatHoursMinutes(total)}',
         subtitle: visit != null
             ? 'At ${visit.targetName}'
-            : 'Location on · ${placeLabel(place)}',
+            : 'Location on · $place',
         onTap: () => context.push(Routes.myAttendance),
       );
     }

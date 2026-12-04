@@ -136,6 +136,28 @@ GoRoute _push(String path, Widget child) => GoRoute(
       builder: (context, state) => child,
     );
 
+/// Builds a route that slides in from the right on every platform, with the
+/// page beneath shifting left and iOS's edge swipe back. For step-by-step
+/// flows (Field Pulse setup), where Android's default rise-from-below reads
+/// as a new screen rather than the next step.
+GoRoute _slide(String path, Widget child) => GoRoute(
+      path: path,
+      pageBuilder: (context, state) => CustomTransitionPage<void>(
+        key: state.pageKey,
+        name: path,
+        child: child,
+        transitionDuration: const Duration(milliseconds: 300),
+        reverseTransitionDuration: const Duration(milliseconds: 300),
+        transitionsBuilder: (context, animation, secondary, child) =>
+            const CupertinoPageTransitionsBuilder().buildTransitions(
+                ModalRoute.of(context)! as PageRoute<void>,
+                context,
+                animation,
+                secondary,
+                child),
+      ),
+    );
+
 final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: Routes.dashboard,
@@ -407,10 +429,10 @@ final GoRouter appRouter = GoRouter(
         _r(Routes.dashboard, const DashboardScreen()),
         _push(Routes.notifications, const NotificationsScreen()),
         _push(Routes.productTours, const ProductToursScreen()),
-        _push(Routes.attendance, const AttendanceIntroScreen()),
-        _push(Routes.attendanceLocation, const AttendanceLocationScreen()),
-        _push(Routes.attendanceReminder, const AttendanceReminderScreen()),
-        _push(Routes.attendanceAllSet, const AttendanceAllSetScreen()),
+        _slide(Routes.attendance, const AttendanceIntroScreen()),
+        _slide(Routes.attendanceLocation, const AttendanceLocationScreen()),
+        _slide(Routes.attendanceReminder, const AttendanceReminderScreen()),
+        _slide(Routes.attendanceAllSet, const AttendanceAllSetScreen()),
         _push(Routes.myAttendance, const MyAttendanceScreen()),
         _push(Routes.attendanceHistory, const AttendanceHistoryScreen()),
         _push(Routes.attendanceDay, const AttendanceDayScreen()),

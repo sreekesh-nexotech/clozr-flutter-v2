@@ -5,6 +5,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../../../app/router/routes.dart';
 import '../../../../../app/theme/app_colors.dart';
 import '../../../../../app/theme/app_text_styles.dart';
+import '../../../../attendance/presentation/home_attendance_card.dart';
 import '../../../application/dash_navigation.dart';
 import '../../../application/providers/dashboard_providers.dart';
 import '../../../domain/entities/dash_colors.dart';
@@ -42,6 +43,9 @@ class CrmPanel extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Field Pulse check-in / checked-in card, as on CRM Home; hidden
+        // unless the member is tracked.
+        HomeAttendanceCard(bottomGap: 16.h),
         DashKpiGrid(
             kpis: data.crmKpis,
             // Leads links carry the tab's period / team / member (the cards
