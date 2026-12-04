@@ -104,10 +104,18 @@ class Routes {
   static const attendanceReminder = '/attendance/reminder';
   static const attendanceAllSet = '/attendance/done';
   static const myAttendance = '/attendance/me';
+
+  /// A month of attendance; `?member=<user_id>&name=` shows a team member's
+  /// (managers), otherwise the user's own.
   static const attendanceHistory = '/attendance/history';
 
-  /// One day of attendance history; takes `?date=yyyy-mm-dd`.
+  /// One day of attendance; takes `?date=yyyy-mm-dd`, and `?member=&name=`
+  /// for a team member's day.
   static const attendanceDay = '/attendance/day';
+
+  /// The Field Pulse menu entry: the team view for managers, My Attendance
+  /// for a tracked member (decided from `context/`).
+  static const fieldPulse = '/attendance/pulse';
 
   /// Field Pulse: field sites and pinned leads near the member, to check in
   /// at.
@@ -210,6 +218,7 @@ class Routes {
     myAttendance: RouteMeta(NavContext.crm, false),
     attendanceHistory: RouteMeta(NavContext.crm, false),
     attendanceDay: RouteMeta(NavContext.crm, false),
+    fieldPulse: RouteMeta(NavContext.crm, false),
     nearbyPlaces: RouteMeta(NavContext.crm, false),
     rewards: RouteMeta(NavContext.crm, false),
     approvals: RouteMeta(NavContext.crm, false),

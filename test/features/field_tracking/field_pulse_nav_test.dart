@@ -26,8 +26,8 @@ void main() {
   Iterable<String> rows(ModuleAccess a) =>
       crm.children.where((c) => a.canAny(c.modules)).map((c) => c.label);
 
-  test('Field Pulse opens My Attendance and is gated on field_tracking', () {
-    expect(pulse.path, Routes.myAttendance);
+  test('Field Pulse opens the Field Pulse entry and is gated on field_tracking', () {
+    expect(pulse.path, Routes.fieldPulse);
     expect(pulse.modules, [fieldTrackingModuleKey]);
   });
 

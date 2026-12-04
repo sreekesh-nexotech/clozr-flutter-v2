@@ -51,6 +51,34 @@ void invalidateFieldTrackingViews(Ref ref) {
   ref.invalidate(myMonthProvider);
 }
 
+// ── Team view (managers: `context.viewer.can_view_team`) ─────────────────────
+
+/// Every visible tracked member for a day. Key: `YYYY-MM-DD`.
+final rosterProvider =
+    FutureProvider.autoDispose.family<Roster, String>((ref, date) {
+  return ref.watch(fieldTrackingRepositoryProvider).roster(date);
+});
+
+/// A member's day as their manager sees it.
+typedef MemberDayKey = ({String memberId, String date});
+
+final memberDayProvider =
+    FutureProvider.autoDispose.family<DayDetail, MemberDayKey>((ref, k) {
+  return ref
+      .watch(fieldTrackingRepositoryProvider)
+      .memberDay(k.memberId, k.date);
+});
+
+/// A member's month (`YYYY-MM`) as their manager sees it.
+typedef MemberMonthKey = ({String memberId, String month});
+
+final memberMonthProvider = FutureProvider.autoDispose
+    .family<MonthAttendance, MemberMonthKey>((ref, k) {
+  return ref
+      .watch(fieldTrackingRepositoryProvider)
+      .memberMonth(k.memberId, k.month);
+});
+
 final locationServiceProvider =
     Provider<LocationService>((ref) => LocationService());
 

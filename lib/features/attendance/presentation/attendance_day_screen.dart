@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/network/app_error.dart';
@@ -11,9 +12,11 @@ import '../../../core/widgets/error_state.dart';
 import '../application/attendance_history_data.dart';
 import '../application/field_tracking_rules.dart';
 import '../application/providers/field_tracking_providers.dart';
+import '../application/team_rules.dart';
 import '../domain/entities/field_tracking.dart';
 import 'components/field_map.dart';
 import 'my_attendance_screen.dart' show SessionRowTile;
+import 'team/team_parts.dart';
 
 /// `?date=` value for [Routes.attendanceDay]: `yyyy-mm-dd`.
 String attendanceDateParam(DateTime d) => isoDate(d);
@@ -21,6 +24,10 @@ String attendanceDateParam(DateTime d) => isoDate(d);
 /// One day's attendance (design M6), opened from a row in Attendance
 /// history. Read-only (`me/day/`); the arrows step a day back / forward (not
 /// past today).
+///
+/// With `?member=<user_id>` it is a team member's day as their manager sees
+/// it (`members/{id}/day/`, webapp W3): who it is, with a call shortcut, the
+/// day's timeline and a link to their month.
 class AttendanceDayScreen extends ConsumerStatefulWidget {
   const AttendanceDayScreen({super.key});
 
@@ -36,6 +43,8 @@ const _wdLong = [
 
 class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
   DateTime? _date;
+  String? _member;
+  String _name = '';
 
   DateTime get _today {
     final n = DateTime.now();
@@ -45,10 +54,28 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _date ??= DateTime.tryParse(
-            GoRouterState.of(context).uri.queryParameters['date'] ?? '') ??
-        _today;
+    final q = GoRouterState.of(context).uri.queryParameters;
+    _date ??= DateTime.tryParse(q['date'] ?? '') ?? _today;
+    final member = q['member'] ?? '';
+    _member ??= member.isEmpty ? null : member;
+    if (_name.isEmpty) _name = q['name'] ?? '';
   }
+
+  ProviderListenable<AsyncValue<DayDetail>> _provider(
+          DateTime date, bool isToday) =>
+      _member == null
+          ? myDayProvider(isToday ? '' : isoDate(date))
+          : memberDayProvider((memberId: _member!, date: isoDate(date)));
+
+  void _invalidate(DateTime date, bool isToday) => _member == null
+      ? ref.invalidate(myDayProvider(isToday ? '' : isoDate(date)))
+      : ref.invalidate(
+          memberDayProvider((memberId: _member!, date: isoDate(date))));
+
+  Future<void> _reload(DateTime date, bool isToday) => _member == null
+      ? ref.refresh(myDayProvider(isToday ? '' : isoDate(date)).future)
+      : ref.refresh(
+          memberDayProvider((memberId: _member!, date: isoDate(date))).future);
 
   void _step(int days) => setState(
       () => _date = DateTime(_date!.year, _date!.month, _date!.day + days));
@@ -57,8 +84,7 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
   Widget build(BuildContext context) {
     final date = _date!;
     final isToday = sameDay(date, _today);
-    final key = isToday ? '' : isoDate(date);
-    final day = ref.watch(myDayProvider(key));
+    final day = ref.watch(_provider(date, isToday));
 
     return Scaffold(
       backgroundColor: AppColors.bgScreen,
@@ -76,9 +102,9 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
                         : const AppError(
                             type: AppErrorType.unknown,
                             message: 'Something went wrong. Please try again.'),
-                    onRetry: () => ref.invalidate(myDayProvider(key))),
+                    onRetry: () => _invalidate(date, isToday)),
                 data: (d) => RefreshIndicator(
-                  onRefresh: () => ref.refresh(myDayProvider(key).future),
+                  onRefresh: () => _reload(date, isToday),
                   child: _body(d, isToday),
                 ),
               ),
@@ -102,9 +128,27 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
         now: now);
     final n = d.sessionsCount;
     final (chip, chipFg, chipBg) = dayStatusChip(d.dayStatus);
+    final member = d.member;
+    final team = _member != null;
     return ListView(
       padding: EdgeInsets.fromLTRB(12.w, 14.h, 12.w, 24.h),
       children: [
+        if (team && member != null) ...[
+          MemberHeaderCard(member: member),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => context
+                  .push(Uri(path: Routes.attendanceHistory, queryParameters: {
+                'member': member.id,
+                'name': member.name,
+                'month': isoMonth(_date!),
+              }).toString()),
+              icon: Icon(PhosphorIconsRegular.calendarBlank, size: 16.r),
+              label: const Text('Month view'),
+            ),
+          ),
+        ],
         _card(
           padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 16.h),
           child: Row(
@@ -190,6 +234,10 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
             ],
           ),
         ),
+        if (team && d.timeline.isNotEmpty) ...[
+          SizedBox(height: 14.h),
+          _timelineCard(d.timeline, now),
+        ],
         if (d.visits.isNotEmpty) ...[
           SizedBox(height: 14.h),
           _visitsCard(d.visits, now),
@@ -220,8 +268,10 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 4.w),
           child: Text(
-              "Attendance can't be edited in the app. If something looks "
-              'wrong, talk to your manager.',
+              team
+                  ? "Read only. Attendance can't be edited in the app."
+                  : "Attendance can't be edited in the app. If something "
+                      'looks wrong, talk to your manager.',
               style: AppText.custom(
                   size: 12.5,
                   weight: FontWeight.w500,
@@ -230,6 +280,85 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
       ],
     );
   }
+
+  Widget _timelineCard(List<TimelineEntry> entries, DateTime now) {
+    final lines = [for (final e in entries) timelineLine(e, now)];
+    return _card(
+      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 6.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title('Timeline'),
+          SizedBox(height: 6.h),
+          for (final l in lines)
+            Container(
+              margin: EdgeInsets.only(bottom: 4.h),
+              padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 8.h),
+              decoration: BoxDecoration(
+                color: l.warn ? const Color(0xFFFCF0DC) : null,
+                borderRadius: BorderRadius.circular(10.r),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(top: 1.h),
+                    child: Icon(_timelineIcon(l.type),
+                        size: 17.r,
+                        color: l.warn
+                            ? const Color(0xFFB4690E)
+                            : l.type == 'visit'
+                                ? routeVisitBlue
+                                : l.type == 'check_in'
+                                    ? routeGreen
+                                    : AppColors.textLabel),
+                  ),
+                  SizedBox(width: 10.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.title,
+                            style: AppText.custom(
+                                size: 14,
+                                weight: FontWeight.w700,
+                                color: AppColors.textPrimary)),
+                        Text(
+                            [l.time, l.sub]
+                                .where((s) => s.isNotEmpty)
+                                .join(' · '),
+                            style: AppText.custom(
+                                size: 12.5,
+                                weight: FontWeight.w500,
+                                color: AppColors.textMuted)),
+                      ],
+                    ),
+                  ),
+                  if (l.duration.isNotEmpty)
+                    Text(l.duration,
+                        style: AppText.custom(
+                            size: 13,
+                            weight: FontWeight.w600,
+                            color: AppColors.textPrimary)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  IconData _timelineIcon(String type) => switch (type) {
+        'check_in' => PhosphorIconsRegular.signIn,
+        'check_out' => PhosphorIconsRegular.signOut,
+        'stop' => PhosphorIconsRegular.mapPin,
+        'move' => PhosphorIconsRegular.car,
+        'break' => PhosphorIconsRegular.pauseCircle,
+        'gap' => PhosphorIconsRegular.crosshairSimple,
+        'paused' => PhosphorIconsRegular.pause,
+        'visit' => PhosphorIconsRegular.flag,
+        _ => PhosphorIconsRegular.circle,
+      };
 
   String _emptySessions(DayStatus s) => switch (s) {
         DayStatus.nonWorking => 'A non-working day.',
@@ -395,7 +524,14 @@ class _AttendanceDayScreenState extends ConsumerState<AttendanceDayScreen> {
                           color: AppColors.textPrimary,
                           letterSpacing: -0.2)),
                 ),
-                Text(isToday ? 'Today · read only' : '${date.year} · read only',
+                Text(
+                    _member != null && _name.isNotEmpty
+                        ? '$_name · ${isToday ? 'Today' : date.year}'
+                        : isToday
+                            ? 'Today · read only'
+                            : '${date.year} · read only',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: AppText.custom(
                         size: 12.5,
                         weight: FontWeight.w500,

@@ -82,10 +82,11 @@ const String channelsNavKey = 'channels';
 /// managers, a create-only grant for tracked members).
 const String fieldTrackingModuleKey = 'field_tracking';
 
-/// Field Pulse's drawer row (under CRM). The app has only the member's own
-/// screens (no team view), so the drawer also hides it once `me/status/` says
-/// the user is not tracked — a read-only manager would land on nothing.
-const String fieldPulseNavPath = Routes.myAttendance;
+/// Field Pulse's drawer row (under CRM). It opens the team view for a
+/// manager and My Attendance for a tracked member; the drawer also hides it
+/// once `context/` says the user is neither (a `field_tracking` grant whose
+/// scope reaches no one else, and no `can_create`).
+const String fieldPulseNavPath = Routes.fieldPulse;
 
 const List<NavEntry> navCatalog = [
   NavEntry(

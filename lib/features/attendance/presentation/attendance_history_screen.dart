@@ -19,6 +19,9 @@ import 'attendance_day_screen.dart';
 /// Attendance history (design M5) — one month at a time from `me/month/`:
 /// three summary tiles and a row per day, newest first. Tapping a day opens
 /// its detail.
+///
+/// With `?member=<user_id>&name=` (and optionally `month=YYYY-MM`) it is a
+/// team member's month as their manager sees it (`members/{id}/month/`).
 class AttendanceHistoryScreen extends ConsumerStatefulWidget {
   const AttendanceHistoryScreen({super.key});
 
@@ -36,6 +39,29 @@ const _wdLong = [
 class _AttendanceHistoryScreenState
     extends ConsumerState<AttendanceHistoryScreen> {
   late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  String? _member;
+  String _memberName = '';
+  bool _read = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_read) return;
+    _read = true;
+    final q = GoRouterState.of(context).uri.queryParameters;
+    final member = q['member'] ?? '';
+    if (member.isNotEmpty) _member = member;
+    _memberName = q['name'] ?? '';
+    final m = DateTime.tryParse('${q['month'] ?? ''}-01');
+    if (m != null && !m.isAfter(DateTime.now())) {
+      _month = DateTime(m.year, m.month);
+    }
+  }
+
+  ProviderListenable<AsyncValue<MonthAttendance>> _provider(String key) =>
+      _member == null
+          ? myMonthProvider(key)
+          : memberMonthProvider((memberId: _member!, month: key));
 
   bool get _isCurrentMonth {
     final n = DateTime.now();
@@ -48,8 +74,10 @@ class _AttendanceHistoryScreenState
   @override
   Widget build(BuildContext context) {
     final key = isoMonth(_month);
-    final month = ref.watch(myMonthProvider(key));
-    final name = ref.watch(sessionControllerProvider).user?.fullName ?? '';
+    final month = ref.watch(_provider(key));
+    final name = _member != null
+        ? _memberName
+        : ref.watch(sessionControllerProvider).user?.fullName ?? '';
 
     return Scaffold(
       backgroundColor: AppColors.bgScreen,
@@ -59,7 +87,11 @@ class _AttendanceHistoryScreenState
             _header(context, name),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: () => ref.refresh(myMonthProvider(key).future),
+                onRefresh: () => _member == null
+                    ? ref.refresh(myMonthProvider(key).future)
+                    : ref.refresh(
+                        memberMonthProvider((memberId: _member!, month: key))
+                            .future),
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(12.w, 12.h, 12.w, 24.h),
                   children: [
@@ -79,8 +111,10 @@ class _AttendanceHistoryScreenState
                                     type: AppErrorType.unknown,
                                     message:
                                         'Something went wrong. Please try again.'),
-                            onRetry: () =>
-                                ref.invalidate(myMonthProvider(key))),
+                            onRetry: () => _member == null
+                                ? ref.invalidate(myMonthProvider(key))
+                                : ref.invalidate(memberMonthProvider(
+                                    (memberId: _member!, month: key)))),
                       ],
                       data: (m) => _content(m),
                     ),
@@ -111,7 +145,9 @@ class _AttendanceHistoryScreenState
           padding: EdgeInsets.symmetric(vertical: 40.h),
           child: Text(
               m.trackingSince == null
-                  ? 'No attendance yet. Your days show here after you check in.'
+                  ? (_member == null
+                      ? 'No attendance yet. Your days show here after you check in.'
+                      : "No attendance yet. Days show here after they check in.")
                   : 'No attendance in this month.',
               textAlign: TextAlign.center,
               style: AppText.custom(
@@ -158,7 +194,10 @@ class _AttendanceHistoryScreenState
                           weight: FontWeight.w800,
                           color: AppColors.textPrimary,
                           letterSpacing: -0.2)),
-                  Text(name.isEmpty ? 'My Attendance' : name,
+                  Text(
+                      name.isEmpty
+                          ? (_member == null ? 'My Attendance' : 'Team member')
+                          : name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.custom(
@@ -259,8 +298,12 @@ class _AttendanceHistoryScreenState
     }
 
     return InkWell(
-      onTap: () => context
-          .push('${Routes.attendanceDay}?date=${attendanceDateParam(d.date)}'),
+      onTap: () =>
+          context.push(Uri(path: Routes.attendanceDay, queryParameters: {
+        'date': attendanceDateParam(d.date),
+        if (_member != null) 'member': _member!,
+        if (_member != null && _memberName.isNotEmpty) 'name': _memberName,
+      }).toString()),
       child: Container(
         padding: EdgeInsets.fromLTRB(14.w, 12.h, 10.w, 12.h),
         decoration: BoxDecoration(

@@ -99,6 +99,31 @@ class FieldTrackingRemoteDataSource {
     return _list(rows, mapSite);
   }
 
+  // ── Team (viewers) ──────────────────────────────────────────────────────────
+  Future<Roster> roster(String date) async => mapRoster(
+      _map(await _api.get(ApiEndpoints.ftRoster, query: {'date': date})));
+
+  Future<DayDetail> memberDay(String userId, String date) async => mapDay(_map(
+      await _api.get(ApiEndpoints.ftMemberDay(userId), query: {'date': date})));
+
+  Future<MonthAttendance> memberMonth(String userId, String month) async =>
+      mapMonth(_map(await _api
+          .get(ApiEndpoints.ftMemberMonth(userId), query: {'month': month})));
+
+  Future<TeamVisitPage> teamVisits(
+          {required String from,
+          required String to,
+          String? teamId,
+          String? memberId,
+          int page = 1}) async =>
+      mapTeamVisitPage(_map(await _api.get(ApiEndpoints.ftTeamVisits, query: {
+        'from': from,
+        'to': to,
+        'page': page,
+        if (teamId != null) 'team': teamId,
+        if (memberId != null) 'member': memberId,
+      })));
+
   static TrackingSession _session(dynamic body) {
     final s = mapSession(body);
     if (s == null) {
@@ -264,8 +289,102 @@ class FieldTrackingRemoteDataSource {
       autoCheckoutAfterMinutes: _int(s['auto_checkout_after_minutes'], 120),
       isTracked: _bool(viewer['is_tracked']),
       canViewTeam: _bool(viewer['can_view_team']),
+      canExport: _bool(viewer['can_export']),
+      canManageSites: _bool(viewer['can_manage_sites']),
+      userId: _str(viewer['user_id']),
+      firstDay: _str(m['first_day']),
+      teams: _list(m['teams'], mapTeamRef),
     );
   }
+
+  static TeamRef? mapTeamRef(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _str(raw['team_id']);
+    final name = _str(raw['name']);
+    if (id.isEmpty && name.isEmpty) return null;
+    return TeamRef(id: id, name: name);
+  }
+
+  /// A `user` block; [teams] overrides `user.teams` (roster rows carry them
+  /// beside the user).
+  static TeamMember? mapTeamMember(Object? raw, {Object? teams}) {
+    if (raw is! Map) return null;
+    final id = _str(raw['user_id']);
+    if (id.isEmpty) return null;
+    final manager = raw['manager'];
+    final name = _str(raw['name']);
+    return TeamMember(
+      id: id,
+      name: name.isEmpty ? _str(raw['email']) : name,
+      email: _str(raw['email']),
+      phone: _str(raw['phone']),
+      designation: _str(raw['designation']),
+      teams: _list(teams ?? raw['teams'], mapTeamRef),
+      reportsTo: manager is Map ? _str(manager['name']) : '',
+    );
+  }
+
+  static CurrentVisit? mapCurrentVisit(Object? raw) {
+    if (raw is! Map || _str(raw['target_name']).isEmpty) return null;
+    return CurrentVisit(
+      targetType: _str(raw['target_type']),
+      targetName: _str(raw['target_name']),
+      since: _date(raw['since']),
+    );
+  }
+
+  static RosterRow? mapRosterRow(Object? raw) {
+    if (raw is! Map) return null;
+    final member = mapTeamMember(raw['user'], teams: raw['teams']);
+    if (member == null) return null;
+    final sharing = _map(raw['location_sharing']);
+    return RosterRow(
+      member: member,
+      status: _str(raw['status']),
+      locationSharing: LocationSharing.parse(sharing['state']),
+      locationSharingSince: _date(sharing['since']),
+      dayStatus: DayStatus.parse(raw['day_status']),
+      firstCheckInAt: _date(raw['first_check_in_at']),
+      isLate: _bool(raw['is_late']),
+      lastCheckOutAt: _date(raw['last_check_out_at']),
+      hoursSeconds: _int(raw['hours_seconds']),
+      sessionsCount: _int(raw['sessions_count']),
+      lastSeen: mapLastSeen(raw['last_seen']),
+      flags: _list(raw['flag_events'], mapFlag),
+      openSessionId: _strOrNull(raw['open_session_id']),
+      lastEndReason: _str(raw['last_end_reason']),
+      visitsCount: _int(raw['visits_count']),
+      currentVisit: mapCurrentVisit(raw['current_visit']),
+      trackingSince: _calendarDate(raw['tracking_since']),
+    );
+  }
+
+  static Roster mapRoster(Map<String, dynamic> m) => Roster(
+        date: _str(m['date']),
+        rows: _list(m['rows'], mapRosterRow),
+        truncated: _bool(m['truncated']),
+        generatedAt: _date(m['generated_at']),
+      );
+
+  static TeamVisit? mapTeamVisit(Object? raw) {
+    if (raw is! Map) return null;
+    final visit = mapVisit(raw);
+    final user = _map(raw['user']);
+    if (visit == null) return null;
+    final name = _str(user['name']);
+    return TeamVisit(
+      visit: visit,
+      memberId: _str(user['user_id']),
+      memberName: name.isEmpty ? _str(user['email']) : name,
+    );
+  }
+
+  static TeamVisitPage mapTeamVisitPage(Map<String, dynamic> m) =>
+      TeamVisitPage(
+        count: _int(m['count']),
+        hasMore: m['next'] != null,
+        visits: _list(m['results'], mapTeamVisit),
+      );
 
   static DayFlag? mapFlag(Object? raw) {
     if (raw is! Map || _str(raw['kind']).isEmpty) return null;
@@ -323,6 +442,7 @@ class FieldTrackingRemoteDataSource {
     final gaps = m['gaps'];
     return DayDetail(
       date: _str(m['date']),
+      member: mapTeamMember(m['user']),
       dayStatus: DayStatus.parse(m['day_status']),
       isLive: _bool(m['is_live']),
       liveStatus: _str(summary['status']),

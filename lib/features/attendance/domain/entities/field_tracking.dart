@@ -236,6 +236,11 @@ class TrackingContext extends Equatable {
     this.autoCheckoutAfterMinutes = 120,
     this.isTracked = false,
     this.canViewTeam = false,
+    this.canExport = false,
+    this.canManageSites = false,
+    this.userId = '',
+    this.firstDay = '',
+    this.teams = const [],
   });
 
   final String today;
@@ -251,7 +256,20 @@ class TrackingContext extends Equatable {
   final int lateAfterMinutes;
   final int autoCheckoutAfterMinutes;
   final bool isTracked;
+
+  /// Sees someone besides themselves: the team view (webapp
+  /// `viewer.can_view_team`). False → only the user's own pages.
   final bool canViewTeam;
+  final bool canExport;
+  final bool canManageSites;
+  final String userId;
+
+  /// `YYYY-MM-DD` of the org's first-ever check-in (the team view's earliest
+  /// day).
+  final String firstDay;
+
+  /// Teams with a visible tracked member, for the team filter.
+  final List<TeamRef> teams;
 
   @override
   List<Object?> get props => [
@@ -265,7 +283,177 @@ class TrackingContext extends Equatable {
         autoCheckoutAfterMinutes,
         isTracked,
         canViewTeam,
+        canExport,
+        canManageSites,
+        userId,
+        firstDay,
+        teams,
       ];
+}
+
+/// A team, as the team filter lists it.
+class TeamRef extends Equatable {
+  const TeamRef({required this.id, required this.name});
+  final String id;
+  final String name;
+
+  @override
+  List<Object?> get props => [id, name];
+}
+
+/// A tracked member as a viewer sees them (roster rows, member day header).
+class TeamMember extends Equatable {
+  const TeamMember({
+    required this.id,
+    required this.name,
+    this.email = '',
+    this.phone = '',
+    this.designation = '',
+    this.teams = const [],
+    this.reportsTo = '',
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final String phone;
+  final String designation;
+  final List<TeamRef> teams;
+
+  /// The manager's name, on the member day only.
+  final String reportsTo;
+
+  String get teamText => teams.map((t) => t.name).join(', ');
+
+  @override
+  List<Object?> get props =>
+      [id, name, email, phone, designation, teams, reportsTo];
+}
+
+/// The visit a member is at right now (roster `current_visit`).
+class CurrentVisit extends Equatable {
+  const CurrentVisit(
+      {required this.targetType, required this.targetName, this.since});
+
+  /// `site` | `lead`.
+  final String targetType;
+  final String targetName;
+  final DateTime? since;
+
+  @override
+  List<Object?> get props => [targetType, targetName, since];
+}
+
+/// One member's day on the team view (`GET members/roster/` row).
+class RosterRow extends Equatable {
+  const RosterRow({
+    required this.member,
+    this.status = '',
+    this.locationSharing = LocationSharing.unknown,
+    this.locationSharingSince,
+    this.dayStatus = DayStatus.noCheckIn,
+    this.firstCheckInAt,
+    this.isLate = false,
+    this.lastCheckOutAt,
+    this.hoursSeconds = 0,
+    this.sessionsCount = 0,
+    this.lastSeen,
+    this.flags = const [],
+    this.openSessionId,
+    this.lastEndReason = '',
+    this.visitsCount = 0,
+    this.currentVisit,
+    this.trackingSince,
+  });
+
+  final TeamMember member;
+
+  /// `checked_in` | `needs_attention` | `not_checked_in` | `checked_out`.
+  final String status;
+  final LocationSharing locationSharing;
+  final DateTime? locationSharingSince;
+  final DayStatus dayStatus;
+  final DateTime? firstCheckInAt;
+  final bool isLate;
+  final DateTime? lastCheckOutAt;
+  final int hoursSeconds;
+  final int sessionsCount;
+  final LastSeen? lastSeen;
+  final List<DayFlag> flags;
+  final String? openSessionId;
+
+  /// How the day's last closed session ended (`manual`,
+  /// `auto_business_hours`, `admin`).
+  final String lastEndReason;
+  final int visitsCount;
+  final CurrentVisit? currentVisit;
+  final DateTime? trackingSince;
+
+  @override
+  List<Object?> get props => [
+        member,
+        status,
+        locationSharing,
+        locationSharingSince,
+        dayStatus,
+        firstCheckInAt,
+        isLate,
+        lastCheckOutAt,
+        hoursSeconds,
+        sessionsCount,
+        lastSeen,
+        flags,
+        openSessionId,
+        lastEndReason,
+        visitsCount,
+        currentVisit,
+        trackingSince,
+      ];
+}
+
+/// `GET members/roster/?date=` — every visible tracked member for a day.
+class Roster extends Equatable {
+  const Roster(
+      {required this.date,
+      this.rows = const [],
+      this.truncated = false,
+      this.generatedAt});
+
+  final String date;
+  final List<RosterRow> rows;
+
+  /// Capped at 2000 rows by the server.
+  final bool truncated;
+  final DateTime? generatedAt;
+
+  @override
+  List<Object?> get props => [date, rows, truncated, generatedAt];
+}
+
+/// One row of the team visits log (`GET members/visits/`).
+class TeamVisit extends Equatable {
+  const TeamVisit(
+      {required this.visit, required this.memberId, this.memberName = ''});
+  final Visit visit;
+  final String memberId;
+  final String memberName;
+
+  @override
+  List<Object?> get props => [visit, memberId, memberName];
+}
+
+/// A page of the team visits log.
+class TeamVisitPage extends Equatable {
+  const TeamVisitPage(
+      {this.count = 0, this.hasMore = false, this.visits = const []});
+  final int count;
+  final bool hasMore;
+
+  /// Newest first.
+  final List<TeamVisit> visits;
+
+  @override
+  List<Object?> get props => [count, hasMore, visits];
 }
 
 /// How a day ended up (server `day_status`).
@@ -449,10 +637,14 @@ class DayDetail extends Equatable {
     this.route = const [],
     this.gaps = const [],
     this.generatedAt,
+    this.member,
   });
 
   /// `YYYY-MM-DD`.
   final String date;
+
+  /// Whose day it is (`members/{id}/day/` only; null on `me/day/`).
+  final TeamMember? member;
   final DayStatus dayStatus;
   final bool isLive;
 
@@ -508,6 +700,7 @@ class DayDetail extends Equatable {
         route,
         gaps,
         generatedAt,
+        member,
       ];
 }
 

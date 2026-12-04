@@ -36,4 +36,23 @@ abstract class FieldTrackingRepository {
   Future<List<Visit>> visits([String? date]);
 
   Future<List<FieldSite>> sites({String? search});
+
+  // ── Team (viewers with `context.viewer.can_view_team`) ──
+
+  /// Every visible tracked member for [date] (`YYYY-MM-DD`).
+  Future<Roster> roster(String date);
+
+  /// A member's day; 404 when they are not in the viewer's scope.
+  Future<DayDetail> memberDay(String userId, String date);
+
+  /// A member's month (`YYYY-MM`), newest first.
+  Future<MonthAttendance> memberMonth(String userId, String month);
+
+  /// The team visits log, newest first, one page at a time.
+  Future<TeamVisitPage> teamVisits(
+      {required String from,
+      required String to,
+      String? teamId,
+      String? memberId,
+      int page = 1});
 }

@@ -51,6 +51,27 @@ class FieldTrackingApiRepository implements FieldTrackingRepository {
   @override
   Future<List<FieldSite>> sites({String? search}) =>
       _remote.sites(search: search);
+
+  @override
+  Future<Roster> roster(String date) => _remote.roster(date);
+
+  @override
+  Future<DayDetail> memberDay(String userId, String date) =>
+      _remote.memberDay(userId, date);
+
+  @override
+  Future<MonthAttendance> memberMonth(String userId, String month) =>
+      _remote.memberMonth(userId, month);
+
+  @override
+  Future<TeamVisitPage> teamVisits(
+          {required String from,
+          required String to,
+          String? teamId,
+          String? memberId,
+          int page = 1}) =>
+      _remote.teamVisits(
+          from: from, to: to, teamId: teamId, memberId: memberId, page: page);
 }
 
 /// Mock mode (no API): the member is not tracked, so check-in stays hidden.
@@ -104,4 +125,23 @@ class FieldTrackingUnavailableRepository implements FieldTrackingRepository {
 
   @override
   Future<List<FieldSite>> sites({String? search}) async => const [];
+
+  @override
+  Future<Roster> roster(String date) => throw _off;
+
+  @override
+  Future<DayDetail> memberDay(String userId, String date) => throw _off;
+
+  @override
+  Future<MonthAttendance> memberMonth(String userId, String month) =>
+      throw _off;
+
+  @override
+  Future<TeamVisitPage> teamVisits(
+          {required String from,
+          required String to,
+          String? teamId,
+          String? memberId,
+          int page = 1}) =>
+      throw _off;
 }

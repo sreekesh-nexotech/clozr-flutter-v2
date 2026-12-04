@@ -441,6 +441,14 @@ class ApiEndpoints {
   static const ftVisitCheckOut = '$_ft/me/visits/check-out/';
   static const ftSites = '$_ft/sites/';
 
+  // Field Pulse — viewers (managers): their team.
+  static const ftRoster = '$_ft/members/roster/';
+  static const ftTeamVisits = '$_ft/members/visits/';
+  static String ftMemberDay(String userId) =>
+      '$_ft/members/${Uri.encodeComponent(userId)}/day/';
+  static String ftMemberMonth(String userId) =>
+      '$_ft/members/${Uri.encodeComponent(userId)}/month/';
+
   // Channels — team chat (backend `team_chat`, docs/apis/team-chat.md). The
   // live updates come over the WebSocket at `/ws/team-chat/` (not under
   // `/api/v1`, see `ApiConfig.teamChatWsUrl`).

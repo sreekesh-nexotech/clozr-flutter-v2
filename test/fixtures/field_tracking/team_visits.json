@@ -1,0 +1,13 @@
+{"count": 3, "next": "https://api.example.com/api/v1/field-tracking/members/visits/?page=2", "previous": null, "generated_at": "2026-11-13T09:30:00Z",
+ "results": [
+  {"visit_id": "v-9", "target_type": "site", "site_id": "site-1", "lead_id": null, "target_name": "Kozhikode depot",
+   "target_lat": 11.2588, "target_lng": 75.7804, "radius_m": 150, "local_date": "2026-11-13",
+   "checked_in_at": "2026-11-13T08:35:00Z", "checked_out_at": null, "duration_seconds": 0, "distance_m": 14,
+   "check_in_accuracy_m": 12, "is_mock": false, "end_reason": "",
+   "user": {"user_id": "u-nikhil", "name": "Nikhil Das", "email": "nikhil@example.com"}},
+  {"visit_id": "v-8", "target_type": "lead", "site_id": null, "lead_id": "lead-7", "target_name": "Asha Traders",
+   "local_date": "2026-11-13", "checked_in_at": "2026-11-13T06:00:00Z", "checked_out_at": "2026-11-13T06:21:00Z",
+   "duration_seconds": 1260, "distance_m": 40, "is_mock": true, "end_reason": "next_visit",
+   "user": {"user_id": "u-ravi", "name": "", "email": "ravi@example.com"}},
+  {"visit_id": "", "checked_in_at": "2026-11-13T05:00:00Z"}
+ ]}

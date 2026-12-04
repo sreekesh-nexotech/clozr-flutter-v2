@@ -14,7 +14,7 @@ import '../../../data/api/user_directory.dart';
 import '../../accounting/application/providers/accounting_providers.dart';
 import '../../approvals/application/providers/approvals_providers.dart';
 import '../../approvals/presentation/components/approval_parts.dart';
-import '../../attendance/application/tracking_controller.dart';
+import '../../attendance/application/providers/field_tracking_providers.dart';
 import '../../auth/application/providers/auth_providers.dart';
 import '../../channels/application/providers/channels_providers.dart';
 import '../../onboarding/application/tour_controller.dart';
@@ -190,13 +190,18 @@ class AppDrawer extends ConsumerWidget {
     bool Function(List<String>) visible,
   ) {
     final open = expanded[e.key] ?? false;
-    // Field Pulse also needs the user to be tracked; unknown (loading, failed,
-    // mock mode) keeps it, the same fail-open rule as the modules.
-    final tracked =
-        ref.watch(trackingControllerProvider).valueOrNull?.trackingEnabled;
-    final children = e.children
-        .where((c) => visible(c.modules))
-        .where((c) => c.path != fieldPulseNavPath || tracked != false)
+    // Field Pulse also needs something to show: the team (managers) or the
+    // user's own days (tracked). Unknown (loading, failed, mock mode) keeps
+    // it, the same fail-open rule as the modules.
+    // Read only when the module already shows the row, so users without
+    // `field_tracking` never call `context/`.
+    final modulesOk = e.children.where((c) => visible(c.modules)).toList();
+    final pulse = modulesOk.any((c) => c.path == fieldPulseNavPath)
+        ? ref.watch(trackingContextProvider).valueOrNull
+        : null;
+    final pulseUseful = pulse == null || pulse.canViewTeam || pulse.isTracked;
+    final children = modulesOk
+        .where((c) => c.path != fieldPulseNavPath || pulseUseful)
         .toList();
     final anyChildActive = children.any((c) => _childActive(c.path)) ||
         (e.path != null && _childActive(e.path!));
