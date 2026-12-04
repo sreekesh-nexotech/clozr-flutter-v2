@@ -99,6 +99,11 @@ class _FieldValueSheetState extends State<_FieldValueSheet> {
     };
   }
 
+  /// The picked time as the time picker's seed ("9:05"), or '' for none.
+  String _timeText() => _time == null
+      ? ''
+      : '${_time!.hour}:${_time!.minute.toString().padLeft(2, '0')}';
+
   Object? _result() {
     switch (widget.kind) {
       case InlineKind.date:
@@ -188,7 +193,14 @@ class _FieldValueSheetState extends State<_FieldValueSheet> {
               onTap: () async {
                 final d = await pickSheetDate(
                     context, _date == null ? '' : sheetIsoDate(_date!));
-                if (d != null && mounted) setState(() => _date = d);
+                if (d == null || !mounted) return;
+                setState(() => _date = d);
+                if (widget.kind != InlineKind.datetime) return;
+                // A date-and-time field needs both halves: the time picker
+                // follows the date, as on the create / edit forms. Dismissing
+                // it keeps the time already set (midnight only if none).
+                final t = await pickSheetTime(context, _timeText());
+                if (t != null && mounted) setState(() => _time = t);
               },
             ),
             if (widget.kind == InlineKind.datetime) ...[
@@ -203,11 +215,7 @@ class _FieldValueSheetState extends State<_FieldValueSheet> {
                 hint: 'Pick a time',
                 suffixIcon: PhosphorIconsRegular.clock,
                 onTap: () async {
-                  final t = await pickSheetTime(
-                      context,
-                      _time == null
-                          ? ''
-                          : '${_time!.hour}:${_time!.minute.toString().padLeft(2, '0')}');
+                  final t = await pickSheetTime(context, _timeText());
                   if (t != null && mounted) setState(() => _time = t);
                 },
               ),
