@@ -182,7 +182,9 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
         child: Row(
           children: [
             IconButton(
-              onPressed: () => context.canPop() ? context.pop() : null,
+              // Opened from the drawer there is nothing to pop: go Home.
+              onPressed: () =>
+                  context.canPop() ? context.pop() : context.go(Routes.home),
               icon: Icon(PhosphorIconsRegular.caretLeft,
                   size: 24.r, color: AppColors.textPrimary),
               tooltip: 'Back',

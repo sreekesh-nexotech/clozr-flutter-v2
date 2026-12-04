@@ -14,6 +14,7 @@ import '../../../data/api/user_directory.dart';
 import '../../accounting/application/providers/accounting_providers.dart';
 import '../../approvals/application/providers/approvals_providers.dart';
 import '../../approvals/presentation/components/approval_parts.dart';
+import '../../attendance/application/tracking_controller.dart';
 import '../../auth/application/providers/auth_providers.dart';
 import '../../channels/application/providers/channels_providers.dart';
 import '../../onboarding/application/tour_controller.dart';
@@ -189,7 +190,14 @@ class AppDrawer extends ConsumerWidget {
     bool Function(List<String>) visible,
   ) {
     final open = expanded[e.key] ?? false;
-    final children = e.children.where((c) => visible(c.modules)).toList();
+    // Field Pulse also needs the user to be tracked; unknown (loading, failed,
+    // mock mode) keeps it, the same fail-open rule as the modules.
+    final tracked =
+        ref.watch(trackingControllerProvider).valueOrNull?.trackingEnabled;
+    final children = e.children
+        .where((c) => visible(c.modules))
+        .where((c) => c.path != fieldPulseNavPath || tracked != false)
+        .toList();
     final anyChildActive = children.any((c) => _childActive(c.path)) ||
         (e.path != null && _childActive(e.path!));
     final active = anyChildActive;

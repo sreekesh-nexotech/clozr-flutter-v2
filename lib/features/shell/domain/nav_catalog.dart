@@ -77,6 +77,16 @@ const String approvalsNavKey = 'approvals';
 /// The Channels entry's key — the drawer puts the unread count on it.
 const String channelsNavKey = 'channels';
 
+/// The backend module behind Field Pulse (field-team check-ins). The webapp
+/// lists its Field Pulse item for any `field_tracking` grant (`can_read` for
+/// managers, a create-only grant for tracked members).
+const String fieldTrackingModuleKey = 'field_tracking';
+
+/// Field Pulse's drawer row (under CRM). The app has only the member's own
+/// screens (no team view), so the drawer also hides it once `me/status/` says
+/// the user is not tracked — a read-only manager would land on nothing.
+const String fieldPulseNavPath = Routes.myAttendance;
+
 const List<NavEntry> navCatalog = [
   NavEntry(
       key: 'dashboard',
@@ -123,6 +133,8 @@ const List<NavEntry> navCatalog = [
         NavGroupChild('Customers', Routes.customers, modules: ['customer']),
         NavGroupChild('Quotes', Routes.quotes, modules: ['quotation']),
         NavGroupChild('Payments', Routes.payments, modules: ['payment']),
+        NavGroupChild('Field Pulse', fieldPulseNavPath,
+            modules: [fieldTrackingModuleKey]),
       ]),
   NavEntry(
       key: 'ops',
