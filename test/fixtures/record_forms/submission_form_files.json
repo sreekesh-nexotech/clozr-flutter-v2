@@ -1,0 +1,148 @@
+{
+    "submission_id": "2fca56ed-3f35-4fa1-add7-9c223ca4c052",
+    "kind": "form",
+    "number": null,
+    "title": "Survey \u2014 Lead 7f90",
+    "status": "draft",
+    "record_kind": "lead",
+    "record_id": "4394e91d-2e75-4290-94ae-a6eb5507f503",
+    "template": {
+        "template_id": "d197bb7f-b366-4996-9a7b-b5ecdd855df8",
+        "name": "Survey",
+        "status": "active"
+    },
+    "template_version": {
+        "template_version_id": "dcab1561-475b-4437-b92e-273d4e4bb165",
+        "version_no": 1,
+        "schema_version": 2
+    },
+    "progress": {
+        "done": 1,
+        "total": 3
+    },
+    "row_version": 3,
+    "from_lead": false,
+    "can_update": true,
+    "can_continue_on_customer": false,
+    "continued_from": null,
+    "has_continuation": false,
+    "created_by": {
+        "user_id": "7fd4140e-e8af-4665-af4c-c6c6fa868648",
+        "name": "Admin User"
+    },
+    "submitted_by": null,
+    "submitted_at": null,
+    "reopened_by": null,
+    "reopened_at": null,
+    "created_at": "2026-12-02T09:21:06.484839Z",
+    "updated_at": "2026-12-02T09:21:06.484845Z",
+    "answers": {
+        "roof": "Flat",
+        "photos": [
+            "0b7c2a52-6a0e-4f1e-9d55-2f7a3b8e1c02",
+            "0b7c2a52-6a0e-4f1e-9d55-2f7a3b8e1c01",
+            "0b7c2a52-0000-0000-0000-000000000000"
+        ]
+    },
+    "schema": {
+        "sections": [
+            {
+                "items": [
+                    {
+                        "type": "dropdown",
+                        "label": "Roof type",
+                        "choices": [
+                            "Flat",
+                            "Sloped"
+                        ],
+                        "field_id": "roof",
+                        "required": true,
+                        "help_text": ""
+                    },
+                    {
+                        "type": "decimal",
+                        "label": "Area (sq ft)",
+                        "field_id": "area",
+                        "required": false,
+                        "help_text": "",
+                        "decimal_places": 2
+                    },
+                    {
+                        "type": "textarea",
+                        "label": "Notes",
+                        "field_id": "notes",
+                        "required": false,
+                        "help_text": ""
+                    },
+                    {
+                        "type": "instruction",
+                        "label": "Measure twice.",
+                        "field_id": "intro",
+                        "required": false,
+                        "help_text": ""
+                    }
+                ],
+                "title": "Site",
+                "section_id": "site"
+            },
+            {
+                "section_id": "evidence",
+                "title": "Evidence",
+                "items": [
+                    {
+                        "type": "file",
+                        "label": "Site photos",
+                        "field_id": "photos",
+                        "required": true,
+                        "help_text": "",
+                        "accept": [
+                            "image",
+                            "pdf"
+                        ],
+                        "max_files": 3
+                    },
+                    {
+                        "type": "file",
+                        "label": "Bill",
+                        "field_id": "bill",
+                        "required": false,
+                        "help_text": "",
+                        "accept": [
+                            "pdf"
+                        ],
+                        "max_files": 1
+                    }
+                ]
+            }
+        ]
+    },
+    "can_reopen": false,
+    "can_delete": true,
+    "record": {
+        "record_kind": "lead",
+        "record_id": "4394e91d-2e75-4290-94ae-a6eb5507f503",
+        "label": "Lead 7f90",
+        "reference": "LD-0001"
+    },
+    "users": {},
+    "files": {
+        "0b7c2a52-6a0e-4f1e-9d55-2f7a3b8e1c01": {
+            "attachment_id": "0b7c2a52-6a0e-4f1e-9d55-2f7a3b8e1c01",
+            "field_id": "photos",
+            "name": "roof.jpg",
+            "mime_type": "image/jpeg",
+            "size_bytes": 245760,
+            "is_image": true,
+            "url": "https://cdn.test/Organizations/o/record_forms/x/roof.jpg?token=t&expires=1"
+        },
+        "0b7c2a52-6a0e-4f1e-9d55-2f7a3b8e1c02": {
+            "attachment_id": "0b7c2a52-6a0e-4f1e-9d55-2f7a3b8e1c02",
+            "field_id": "photos",
+            "name": "plan.pdf",
+            "mime_type": "application/pdf",
+            "size_bytes": 1572864,
+            "is_image": false,
+            "url": "https://cdn.test/Organizations/o/record_forms/y/plan.pdf?token=t&expires=1"
+        }
+    }
+}

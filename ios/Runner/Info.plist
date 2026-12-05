@@ -2,10 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Note attachments: shown when the user picks a photo to attach to a
-	     note. iOS rejects the app at review time without a usage string. -->
+	<!-- Note and form attachments: shown when the user picks a photo to
+	     attach. iOS rejects the app at review time without a usage string. -->
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos to attach to a note.</string>
+	<string>Choose photos to attach to notes and forms.</string>
+	<!-- Form File fields: "Take photo" opens the camera. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Take photos to attach to forms.</string>
 	<!-- Field Pulse: location is read only while the member is checked in
 	     for the day, and stops at check-out. -->
 	<key>NSLocationWhenInUseUsageDescription</key>

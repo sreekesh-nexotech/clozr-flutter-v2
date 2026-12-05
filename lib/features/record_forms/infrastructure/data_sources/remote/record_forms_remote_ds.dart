@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../../../../../core/network/api_endpoints.dart';
 import '../../../../../core/network/api_service.dart';
 import '../../../domain/entities/record_form.dart';
@@ -78,6 +80,31 @@ class RecordFormsRemoteDataSource {
   Future<void> delete(String id) =>
       _api.delete(ApiEndpoints.recordFormSubmission(id));
 
+  /// One file into a form's File field (multipart `field_id` + `file`).
+  /// Runs in the background: the sheet shows its own progress and errors.
+  Future<SubmissionDetail> uploadFile(
+    String id, {
+    required String fieldId,
+    required String path,
+    required String name,
+    void Function(double progress)? onProgress,
+  }) async =>
+      _detail(await _api.postForm(
+        ApiEndpoints.recordFormFiles(id),
+        FormData.fromMap({
+          'field_id': fieldId,
+          'file': await MultipartFile.fromFile(path, filename: name),
+        }),
+        background: true,
+        onSendProgress: onProgress == null
+            ? null
+            : (sent, total) => onProgress(total > 0 ? sent / total : 0),
+      ));
+
+  Future<SubmissionDetail> removeFile(String id, String attachmentId) async =>
+      _detail(
+          await _api.delete(ApiEndpoints.recordFormFile(id, attachmentId)));
+
   Future<List<int>> pdf(String id, {String? viaCustomerId}) async {
     final path = ApiEndpoints.recordFormAction(id, 'pdf');
     final (bytes, _) = await _api.getBytes(viaCustomerId == null
@@ -136,6 +163,10 @@ class RecordFormsRemoteDataSource {
                         ? (i['decimal_places'] as num).toInt()
                         : null,
                     note: i['note'] is String ? i['note'] as String : null,
+                    accept: i['accept'] is List
+                        ? [for (final a in i['accept'] as List) '$a']
+                        : kDefaultFileAccept,
+                    maxFiles: _int(i['max_files'], 1),
                   ),
             ],
           ),
@@ -198,6 +229,28 @@ class RecordFormsRemoteDataSource {
     );
   }
 
+  static Map<String, FormFile> mapFiles(Object? raw) {
+    if (raw is! Map) return const {};
+    final out = <String, FormFile>{};
+    for (final e in raw.entries) {
+      final f = e.value;
+      if (f is! Map) continue;
+      final id = _str(f['attachment_id']).isEmpty
+          ? '${e.key}'
+          : _str(f['attachment_id']);
+      out[id] = FormFile(
+        attachmentId: id,
+        fieldId: _str(f['field_id']),
+        name: _str(f['name']),
+        mimeType: _str(f['mime_type']),
+        sizeBytes: _int(f['size_bytes']),
+        isImage: f['is_image'] == true,
+        url: _str(f['url']),
+      );
+    }
+    return out;
+  }
+
   static SubmissionDetail? mapDetail(Map<String, dynamic> r) {
     final s = mapSummary(r);
     if (s == null) return null;
@@ -249,6 +302,7 @@ class RecordFormsRemoteDataSource {
       canDelete: r['can_delete'] == true,
       recordLabel: _str(record['label']),
       recordReference: _str(record['reference']),
+      files: s.isChecklist ? const {} : mapFiles(r['files']),
     );
   }
 }

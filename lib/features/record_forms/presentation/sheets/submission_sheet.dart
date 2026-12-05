@@ -20,6 +20,7 @@ import '../../application/record_forms_rules.dart';
 import '../../domain/entities/record_form.dart';
 import '../components/checklist_item_row.dart';
 import '../components/form_field_input.dart';
+import '../components/form_file_field.dart';
 
 /// Opens one form or checklist (rulebook §9.19.5 – §9.19.10).
 ///
@@ -37,11 +38,19 @@ Future<void> showSubmissionSheet(
     );
 
 class SubmissionSheet extends ConsumerStatefulWidget {
-  const SubmissionSheet(
-      {super.key, required this.submissionId, this.viaCustomerId});
+  const SubmissionSheet({
+    super.key,
+    required this.submissionId,
+    this.viaCustomerId,
+    this.pickFile = pickFormFile,
+  });
 
   final String submissionId;
   final String? viaCustomerId;
+
+  /// How a File field gets its file (camera / gallery / files). A seam for
+  /// tests — the native pickers cannot run there.
+  final FormFilePicker pickFile;
 
   @override
   ConsumerState<SubmissionSheet> createState() => _SubmissionSheetState();
@@ -56,6 +65,10 @@ class _SubmissionSheetState extends ConsumerState<SubmissionSheet> {
   bool _stale = false;
   bool _busy = false;
   bool _restored = false;
+
+  /// The upload in flight, and the File field it is going into.
+  FormFileUpload? _uploading;
+  String? _uploadingField;
 
   @override
   void initState() {
@@ -80,9 +93,14 @@ class _SubmissionSheetState extends ConsumerState<SubmissionSheet> {
     }
   }
 
-  void _apply(SubmissionDetail d, {bool restoreLocal = false}) {
+  /// [keepTyped]: after a file upload / removal, keep what was typed but not
+  /// yet saved. The file write changes no other answer, so the next save
+  /// still sends only the typed changes — against the new row version.
+  void _apply(SubmissionDetail d,
+      {bool restoreLocal = false, bool keepTyped = false}) {
     var values = initialValues(d.schema, d.answers);
-    var restored = false;
+    if (keepTyped) values = {...values, ..._values};
+    var restored = keepTyped && _restored;
     if (restoreLocal && !d.isChecklist && _editable(d)) {
       final local =
           ref.read(recordFormsRepositoryProvider).localDraft(d.submissionId);
@@ -103,12 +121,12 @@ class _SubmissionSheetState extends ConsumerState<SubmissionSheet> {
 
   String get _noun => _detail?.isChecklist ?? false ? 'checklist' : 'form';
 
-  void _fail(Object e) {
+  void _fail(Object e, {String? fileFieldId}) {
     if (!mounted) return;
     if (e is AppError) {
       ref.read(apiServiceProvider).handled(e);
       setState(() {
-        _errors = answerFieldErrors(e);
+        _errors = answerFieldErrors(e, fileFieldId: fileFieldId);
         _failure = recordFormErrorMessage(e, noun: _noun);
         _stale = e.code == 'STALE_VERSION';
       });
@@ -117,7 +135,7 @@ class _SubmissionSheetState extends ConsumerState<SubmissionSheet> {
     }
   }
 
-  Future<T?> _run<T>(Future<T> Function() call) async {
+  Future<T?> _run<T>(Future<T> Function() call, {String? fileFieldId}) async {
     setState(() {
       _busy = true;
       _failure = null;
@@ -125,7 +143,8 @@ class _SubmissionSheetState extends ConsumerState<SubmissionSheet> {
     try {
       return await call();
     } on Object catch (e) {
-      _fail(e);
+      _fail(e, fileFieldId: fileFieldId);
+      if (fileFieldId != null && _showsStaleFiles(e)) await _refresh();
       return null;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -158,6 +177,99 @@ class _SubmissionSheetState extends ConsumerState<SubmissionSheet> {
     return next.rowVersion;
   }
 
+  /// A refused file write that means the screen is out of date (locked or
+  /// converted meanwhile, filled up from another device, file already gone).
+  static bool _showsStaleFiles(Object e) =>
+      e is AppError &&
+      (e.type == AppErrorType.notFound ||
+          const {'SUBMISSION_LOCKED', 'LEAD_CONVERTED', 'TOO_MANY_FILES'}
+              .contains(e.code));
+
+  /// Re-reads the form, keeping typed values and the failure message shown.
+  Future<void> _refresh() async {
+    try {
+      final d = await ref
+          .read(recordFormsRepositoryProvider)
+          .submission(widget.submissionId, viaCustomerId: widget.viaCustomerId);
+      if (!mounted) return;
+      final failure = _failure;
+      final errors = _errors;
+      _apply(d, keepTyped: true);
+      setState(() {
+        _failure = failure;
+        _errors = errors;
+      });
+    } on Object {
+      // The failure banner already says what went wrong.
+    }
+  }
+
+  Map<String, int> _fileCounts(SubmissionDetail d) => {
+        for (final i in d.schema.items)
+          if (i.isFile) i.fieldId: d.filesFor(i.fieldId).length
+      };
+
+  Future<void> _addFile(SubmissionDetail d, FormItem item) async {
+    PickedFormFile? picked;
+    try {
+      picked = await widget.pickFile(context, item);
+    } on Object catch (e) {
+      // Native pickers throw (no camera, plugin missing after a hot restart);
+      // silence would read as "the button does nothing".
+      ref.read(toastProvider.notifier).showError('Could not pick a file: $e');
+      return;
+    }
+    if (picked == null || !mounted) return;
+    final file = picked;
+    final problem = fileFieldProblem(item, file.name, file.size,
+        currentCount: d.filesFor(item.fieldId).length);
+    if (problem.isNotEmpty) {
+      setState(() => _errors = {..._errors, item.fieldId: problem});
+      return;
+    }
+    setState(() {
+      _uploading = (name: file.name, progress: 0);
+      _uploadingField = item.fieldId;
+      _errors = Map.of(_errors)..remove(item.fieldId);
+    });
+    final next = await _run(
+      () => ref.read(recordFormsRepositoryProvider).uploadFile(
+            d.submissionId,
+            fieldId: item.fieldId,
+            path: file.path,
+            name: file.name,
+            onProgress: (p) {
+              if (mounted) {
+                setState(() => _uploading = (name: file.name, progress: p));
+              }
+            },
+          ),
+      fileFieldId: item.fieldId,
+    );
+    if (mounted) {
+      setState(() {
+        _uploading = null;
+        _uploadingField = null;
+      });
+    }
+    if (next == null) return;
+    _apply(next, keepTyped: true);
+    _changed();
+  }
+
+  Future<void> _removeFile(SubmissionDetail d, FormFile file) async {
+    final next = await _run(
+      () => ref
+          .read(recordFormsRepositoryProvider)
+          .removeFile(d.submissionId, file.attachmentId),
+      fileFieldId: file.fieldId,
+    );
+    if (next == null) return;
+    _apply(next, keepTyped: true);
+    _changed();
+    _toast('File removed');
+  }
+
   Future<void> _save(SubmissionDetail d) async {
     if (await _flush(d) != null) _toast('Draft saved');
   }
@@ -170,8 +282,8 @@ class _SubmissionSheetState extends ConsumerState<SubmissionSheet> {
             'Fill “${blocked.first.label}” on the web first — this version of the app cannot show it.');
         return;
       }
-      final check =
-          answerPayload(d.schema, _values, d.answers, requireAll: true);
+      final check = answerPayload(d.schema, _values, d.answers,
+          requireAll: true, fileCounts: _fileCounts(d));
       if (check.errors.isNotEmpty) {
         setState(() => _errors = check.errors);
         return;
@@ -358,7 +470,25 @@ class _SubmissionSheetState extends ConsumerState<SubmissionSheet> {
                                 : null,
                             error: _errors[item.fieldId],
                           )
-                        : FormFieldInput(
+                        : item.isFile
+                            ? FormFileField(
+                                key: ValueKey(
+                                    '${d.submissionId}:${item.fieldId}:file'),
+                                item: item,
+                                files: d.filesFor(item.fieldId),
+                                editable: editable,
+                                error: _errors[item.fieldId],
+                                uploading: _uploadingField == item.fieldId
+                                    ? _uploading
+                                    : null,
+                                onAdd: editable && !_busy
+                                    ? () => _addFile(d, item)
+                                    : null,
+                                onRemove: editable && !_busy
+                                    ? (f) => _removeFile(d, f)
+                                    : null,
+                              )
+                            : FormFieldInput(
                             key: ValueKey(
                                 '${d.submissionId}:${item.fieldId}:${d.status}'),
                             item: item,

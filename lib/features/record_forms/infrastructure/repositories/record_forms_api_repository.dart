@@ -64,6 +64,21 @@ class RecordFormsApiRepository implements RecordFormsRepository {
   }
 
   @override
+  Future<SubmissionDetail> uploadFile(
+    String id, {
+    required String fieldId,
+    required String path,
+    required String name,
+    void Function(double progress)? onProgress,
+  }) =>
+      _remote.uploadFile(id,
+          fieldId: fieldId, path: path, name: name, onProgress: onProgress);
+
+  @override
+  Future<SubmissionDetail> removeFile(String id, String attachmentId) =>
+      _remote.removeFile(id, attachmentId);
+
+  @override
   Future<List<int>> pdf(String id, {String? viaCustomerId}) =>
       _remote.pdf(id, viaCustomerId: viaCustomerId);
 
@@ -122,6 +137,18 @@ class RecordFormsUnavailableRepository implements RecordFormsRepository {
       _none();
   @override
   Future<void> delete(String id) => _none();
+  @override
+  Future<SubmissionDetail> uploadFile(
+    String id, {
+    required String fieldId,
+    required String path,
+    required String name,
+    void Function(double progress)? onProgress,
+  }) =>
+      _none();
+  @override
+  Future<SubmissionDetail> removeFile(String id, String attachmentId) =>
+      _none();
   @override
   Future<List<int>> pdf(String id, {String? viaCustomerId}) => _none();
   @override

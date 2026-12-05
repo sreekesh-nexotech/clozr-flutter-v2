@@ -31,6 +31,18 @@ abstract class RecordFormsRepository {
 
   Future<void> delete(String id);
 
+  /// Adds one file to a form's File field; the server returns the form with
+  /// a new row version. Never touches the unsaved local draft.
+  Future<SubmissionDetail> uploadFile(
+    String id, {
+    required String fieldId,
+    required String path,
+    required String name,
+    void Function(double progress)? onProgress,
+  });
+
+  Future<SubmissionDetail> removeFile(String id, String attachmentId);
+
   /// The on-demand PDF bytes.
   Future<List<int>> pdf(String id, {String? viaCustomerId});
 

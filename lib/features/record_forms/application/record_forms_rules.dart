@@ -1,4 +1,5 @@
 import '../../../core/network/app_error.dart';
+import '../../../core/utils/upload_rules.dart';
 import '../domain/entities/record_form.dart';
 
 /// Pure rules of the form filler (rulebook §9.19.11: form fields accept what a
@@ -36,11 +37,14 @@ List<FormItem> unfillableRequired(SubmissionDetail detail) => [
     ];
 
 /// Raw input values from stored answers (numbers become strings for editing).
+/// File fields are left out: their answer is a list of uploaded files, written
+/// only by the files endpoints, so it never enters the typed values (nor the
+/// on-device draft).
 Map<String, dynamic> initialValues(
         FormSchemaDef schema, Map<String, dynamic> answers) =>
     {
       for (final i in answerableItems(schema))
-        if (answers[i.fieldId] != null)
+        if (!i.isFile && answers[i.fieldId] != null)
           i.fieldId: answers[i.fieldId] is num
               ? '${answers[i.fieldId]}'
               : answers[i.fieldId],
@@ -115,17 +119,26 @@ bool _same(Object? a, Object? b) {
 }
 
 /// The answers to PATCH: only the changed keys (`null` clears one) — the
-/// server merges. [requireAll] also checks required fields (submit).
+/// server merges. [requireAll] also checks required fields (submit); a
+/// required File field counts its uploaded files from [fileCounts]. File
+/// fields are never part of the payload (the server refuses them there).
 ({Map<String, dynamic> payload, Map<String, String> errors}) answerPayload(
   FormSchemaDef schema,
   Map<String, dynamic> values,
   Map<String, dynamic> original, {
   bool requireAll = false,
+  Map<String, int> fileCounts = const {},
 }) {
   final payload = <String, dynamic>{};
   final errors = <String, String>{};
   for (final item in answerableItems(schema)) {
     if (!item.isKnownType) continue;
+    if (item.isFile) {
+      if (requireAll && item.required && (fileCounts[item.fieldId] ?? 0) == 0) {
+        errors[item.fieldId] = 'This field is required.';
+      }
+      continue;
+    }
     final raw = values[item.fieldId];
     if (requireAll && item.required && isBlankValue(raw)) {
       errors[item.fieldId] = 'This field is required.';
@@ -143,13 +156,17 @@ bool _same(Object? a, Object? b) {
 
 /// Per-field messages of a refused write, keyed by field id. The server nests
 /// them under `answers` (`answers.roof`); a tick's arrive at the top level.
-Map<String, String> answerFieldErrors(AppError e) {
+/// A refused upload's `file` / `field_id` messages belong to [fileFieldId].
+Map<String, String> answerFieldErrors(AppError e, {String? fileFieldId}) {
   final out = <String, String>{};
   for (final entry
       in (e.fieldErrors ?? const <String, List<String>>{}).entries) {
     if (entry.value.isEmpty) continue;
-    final key =
+    var key =
         entry.key.startsWith('answers.') ? entry.key.substring(8) : entry.key;
+    if (fileFieldId != null && (key == 'file' || key == 'field_id')) {
+      key = fileFieldId;
+    }
     out[key] = entry.value.first;
   }
   return out;
@@ -172,6 +189,10 @@ String recordFormErrorMessage(AppError e, {String noun = 'form'}) {
       return 'This template is no longer offered.';
     case 'CONTINUE_NOT_ALLOWED':
       return 'This draft cannot be continued on the customer.';
+    case 'TOO_MANY_FILES':
+      return 'This field already has its maximum number of files.';
+    case 'STORAGE_UNAVAILABLE':
+      return 'Could not store the file right now. Please try again.';
   }
   return e.bareMessage;
 }
@@ -191,3 +212,33 @@ String statusLabel(String status) => switch (status) {
       'reopened' => 'Reopened',
       _ => status,
     };
+
+// ── File fields (rulebook §9.19.2, v1.29) ─────────────────────────────────────
+
+/// The extensions a File field accepting [accept] takes: its kinds'
+/// extensions that the platform accepts at all ([kUploadExtensions]).
+List<String> allowedExtensionsFor(List<String> accept) => [
+      for (final kind in accept)
+        for (final ext in kFileCategoryExtensions[kind] ?? const <String>[])
+          if (kUploadExtensions.contains(ext)) ext
+    ];
+
+/// "Image, PDF" — the accepted kinds as the designer ticked them.
+String acceptLabel(List<String> accept) =>
+    [for (final k in accept) kFileCategoryLabels[k] ?? k].join(', ');
+
+/// Why [fileName] ([size] bytes) cannot go into [item], which already holds
+/// [currentCount] files ('' = it can). Checked on the device before any
+/// upload; the server checks again (including the file's real contents).
+String fileFieldProblem(FormItem item, String fileName, int size,
+    {int currentCount = 0}) {
+  if (currentCount >= item.maxFiles) {
+    return 'This field takes at most ${item.maxFiles} '
+        '${item.maxFiles == 1 ? 'file' : 'files'}.';
+  }
+  final ext = splitFileName(fileName).ext;
+  if (!allowedExtensionsFor(item.accept).contains(ext)) {
+    return 'Accepted here: ${acceptLabel(item.accept)}.';
+  }
+  return fileProblem(fileName, size);
+}

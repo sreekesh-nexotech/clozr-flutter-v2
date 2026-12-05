@@ -425,6 +425,9 @@ class ApiEndpoints {
   static String recordFormSubmission(String id) => '$_rf/submissions/$id/';
   static String recordFormAction(String id, String action) =>
       '$_rf/submissions/$id/$action/';
+  static String recordFormFiles(String id) => '$_rf/submissions/$id/files/';
+  static String recordFormFile(String id, String attachmentId) =>
+      '$_rf/submissions/$id/files/$attachmentId/';
 
   // Field Pulse — the tracked member's own attendance, GPS and place visits.
   static const _ft = '/field-tracking';

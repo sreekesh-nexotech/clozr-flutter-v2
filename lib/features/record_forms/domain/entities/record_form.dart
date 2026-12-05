@@ -10,9 +10,10 @@ typedef RecordRef = ({String kind, String id});
 
 /// The field-type catalogue version this app can render. A version published
 /// by a newer catalogue shows an "Open on web" tile instead of a blank input.
-const int kSupportedFormSchemaVersion = 1;
+/// Version 2 adds the form File field (rulebook §9.19.2, v1.29).
+const int kSupportedFormSchemaVersion = 2;
 
-/// The 12 custom-field types (§4) plus instruction text.
+/// The 12 custom-field types (§4) plus instruction text and file upload.
 const List<String> kFormFieldTypes = [
   'text',
   'textarea',
@@ -27,7 +28,29 @@ const List<String> kFormFieldTypes = [
   'phone',
   'url',
   'instruction',
+  'file',
 ];
+
+/// The file kinds a File field may accept → their extensions. Mirrors the
+/// server (`record_forms/constants.py` FILE_CATEGORIES).
+const Map<String, List<String>> kFileCategoryExtensions = {
+  'image': ['png', 'jpg', 'jpeg', 'gif', 'webp'],
+  'pdf': ['pdf'],
+  'document': ['docx', 'txt', 'md'],
+  'spreadsheet': ['xlsx', 'xls', 'csv'],
+  'presentation': ['pptx'],
+};
+
+const Map<String, String> kFileCategoryLabels = {
+  'image': 'Image',
+  'pdf': 'PDF',
+  'document': 'Document',
+  'spreadsheet': 'Spreadsheet',
+  'presentation': 'Presentation',
+};
+
+const List<String> kDefaultFileAccept = ['image', 'pdf'];
+const int kMaxFilesPerField = 10;
 
 /// One row of a design: a form field (`type` set) or a checklist item
 /// (`note` set). An unknown type stays as-is so the UI can fall back.
@@ -41,6 +64,8 @@ class FormItem extends Equatable {
     this.choices = const [],
     this.decimalPlaces,
     this.note,
+    this.accept = kDefaultFileAccept,
+    this.maxFiles = 1,
   });
 
   final String fieldId;
@@ -56,12 +81,43 @@ class FormItem extends Equatable {
   /// Checklists only: `none` | `optional` | `required`.
   final String? note;
 
+  /// File fields only: the kinds accepted (`image`, `pdf`, …) and how many.
+  final List<String> accept;
+  final int maxFiles;
+
   bool get isChecklistItem => note != null;
   bool get isInstruction => type == 'instruction';
+  bool get isFile => type == 'file' && !isChecklistItem;
   bool get isKnownType => type != null && kFormFieldTypes.contains(type);
 
   @override
-  List<Object?> get props => [fieldId, label, type, required, choices, note];
+  List<Object?> get props =>
+      [fieldId, label, type, required, choices, note, accept, maxFiles];
+}
+
+/// A file uploaded into a form's File field. [url] is a signed link that
+/// expires (about an hour) — reload the form for a fresh one.
+class FormFile extends Equatable {
+  const FormFile({
+    required this.attachmentId,
+    required this.fieldId,
+    required this.name,
+    this.mimeType = '',
+    this.sizeBytes = 0,
+    this.isImage = false,
+    this.url = '',
+  });
+
+  final String attachmentId;
+  final String fieldId;
+  final String name;
+  final String mimeType;
+  final int sizeBytes;
+  final bool isImage;
+  final String url;
+
+  @override
+  List<Object?> get props => [attachmentId, fieldId, name, url];
 }
 
 class FormSection extends Equatable {
@@ -228,6 +284,7 @@ class SubmissionDetail extends SubmissionSummary {
     this.canDelete = false,
     this.recordLabel = '',
     this.recordReference = '',
+    this.files = const {},
   });
 
   /// The pinned version's design — never the template's current one.
@@ -246,6 +303,20 @@ class SubmissionDetail extends SubmissionSummary {
   final String recordLabel;
   final String recordReference;
 
+  /// Uploaded form files by attachment id; a File field's answer is the
+  /// ordered list of those ids.
+  final Map<String, FormFile> files;
+
+  /// [fieldId]'s files in answer order (an id with no file is skipped).
+  List<FormFile> filesFor(String fieldId) {
+    final ids = answers[fieldId];
+    if (ids is! List) return const [];
+    return [
+      for (final id in ids)
+        if (files['$id'] case final f?) f
+    ];
+  }
+
   @override
-  List<Object?> get props => [...super.props, answers, ticks];
+  List<Object?> get props => [...super.props, answers, ticks, files];
 }

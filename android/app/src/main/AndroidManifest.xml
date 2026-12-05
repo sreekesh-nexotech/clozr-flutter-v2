@@ -151,5 +151,11 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="geo"/>
         </intent>
+        <!-- Form File fields: "Take photo" hands off to the camera app
+             (image_picker). No CAMERA permission — the system camera takes
+             the picture, so none is needed. -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE"/>
+        </intent>
     </queries>
 </manifest>

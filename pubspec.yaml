@@ -53,6 +53,9 @@ dependencies:
   # both: `FileType.image` for the Photo action, `FileType.custom` (the types
   # the notes API accepts) for the File action.
   file_picker: ^8.1.7
+  # Camera / gallery for form File fields (system intents — no CAMERA
+  # permission on Android). 1.1.x builds on the pinned Flutter 3.24.5.
+  image_picker: ^1.1.2
 
   # Channels (team chat): live events over the backend's /ws/team-chat/ socket.
   web_socket_channel: ^3.0.1
