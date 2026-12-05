@@ -260,6 +260,7 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
     final open = s.openSession;
     final sessions = day == null ? const <SessionRow>[] : sessionsOf(day);
     final checkedOut = open == null && sessions.isNotEmpty;
+    final checkedOutLine = checkedOut ? checkedOutText(sessions.last) : '';
     final title = open != null
         ? 'Checked in'
         : (checkedOut ? 'Checked out' : 'Not checked in');
@@ -299,9 +300,7 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
                     color: AppColors.textMuted)),
           ] else if (checkedOut) ...[
             SizedBox(height: 4.h),
-            Text(
-                'Checked out at ${clockText(sessions.last.end!.toLocal())}'
-                '${sessions.last.outPlace.isEmpty ? '' : ' · ${sessions.last.outPlace}'}',
+            Text(checkedOutLine,
                 style: AppText.custom(
                     size: 13.5,
                     weight: FontWeight.w500,
@@ -483,7 +482,7 @@ class _MyAttendanceScreenState extends ConsumerState<MyAttendanceScreen> {
         ? 'Checked in at ${clockText(open.checkedInAt.toLocal())}'
         : (sessions.isEmpty || sessions.last.end == null
             ? 'Not checked in'
-            : 'Checked out at ${clockText(sessions.last.end!.toLocal())}');
+            : checkedOutText(sessions.last, withPlace: false));
 
     final on = _sharingOn(s, d);
     final seen = day?.lastSeen;
@@ -1127,11 +1126,25 @@ class SwipeToConfirm extends StatefulWidget {
 
 class _SwipeToConfirmState extends State<SwipeToConfirm>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _back = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 220))
-    ..addListener(() => setState(() => _dx = _from * (1 - _back.value)));
+  // Created in initState, not lazily: a `late final` initializer first ran in
+  // dispose() when the thumb had never been dragged, and creating a ticker
+  // there looks up TickerMode on an element already deactivated (UAT-2G).
+  late final AnimationController _back;
   double _dx = 0;
   double _from = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _back = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 220))
+      ..addListener(_springBack);
+  }
+
+  void _springBack() {
+    if (!mounted) return;
+    setState(() => _dx = _from * (1 - _back.value));
+  }
 
   @override
   void dispose() {

@@ -743,20 +743,29 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
         'Delete this lead?',
         '"${lead.name}" and its files will be permanently removed.',
         'Delete')) return;
+    // The user can leave the screen while the dialog is up or the delete is in
+    // flight; `ref` is unusable once it is disposed (UAT-28). So everything
+    // needed after an await is read now, while the widget is still mounted.
+    if (!mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final api = ref.read(apiServiceProvider);
+    final attachments = ref.read(attachmentsRepositoryProvider);
+    final toast = ref.read(toastProvider.notifier);
     try {
-      await deleteRecordWithFiles(ref.read(attachmentsRepositoryProvider),
+      await deleteRecordWithFiles(attachments,
           relatedTo: 'lead',
           recordId: lead.id,
-          deleteRecord: () =>
-              LeadRecordActions(ref.read(apiServiceProvider)).delete(lead.id));
+          deleteRecord: () => LeadRecordActions(api).delete(lead.id));
     } on AppError catch (e) {
-      ref.read(apiServiceProvider).handled(e);
-      if (mounted) ref.read(toastProvider.notifier).showError(e.bareMessage);
+      api.handled(e);
+      toast.showError(e.bareMessage);
       return;
     }
+    // The lead is gone whether or not this screen still is: refresh the list
+    // through the container, which outlives the widget.
+    container.invalidate(leadsScopedProvider);
+    toast.show('Lead deleted');
     if (!mounted) return;
-    ref.invalidate(leadsScopedProvider);
-    ref.read(toastProvider.notifier).show('Lead deleted');
     context.canPop() ? context.pop() : context.go(Routes.leads);
   }
 

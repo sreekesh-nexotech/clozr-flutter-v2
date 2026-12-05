@@ -26,6 +26,9 @@ class PhoneController extends ChangeNotifier {
   String? _pendingSeed;
   bool _seeded = false;
 
+  /// Whether [seedOnce] has already run (later calls are no-ops).
+  bool get isSeeded => _seeded;
+
   /// Supplies (or replaces) the raw value to seed from, for a caller that
   /// only learns the record's stored value after construction — an async
   /// detail fetch not yet resolved when the controller itself had to be

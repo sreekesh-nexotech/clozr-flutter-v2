@@ -62,9 +62,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       final unresolved = accessAsync.isLoading && !accessAsync.hasValue;
       if (unresolved ||
           (access != null && !access.canAny(dashboardModuleKeys))) {
+        // In a (non-scrolling) scroll view, not a bare Padding: the skeleton
+        // is ~620 dp tall plus the 120 dp offset, which overflowed short or
+        // split-screen viewports by up to 198 px (UAT-23). The scroll view
+        // gives it unbounded height and clips what does not fit.
         return ColoredBox(
           color: AppColors.bgScreen,
-          child: Padding(
+          child: SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(18.w, 120.h, 18.w, 0),
             child: const _DashboardSkeleton(),
           ),

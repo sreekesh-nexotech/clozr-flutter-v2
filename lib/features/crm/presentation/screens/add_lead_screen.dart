@@ -20,6 +20,7 @@ import '../../../shell/application/providers/shell_providers.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/list_skeleton.dart';
 import '../../../../core/utils/phone_rules.dart';
+import '../../../../core/utils/safe_pop.dart';
 import '../../../../core/widgets/phone_controller.dart';
 import '../../../../core/widgets/phone_input_field.dart';
 import '../../application/providers/lead_schema_providers.dart';
@@ -113,13 +114,22 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
 
   bool get _dirty => _baseline != null && _snapshot() != _baseline;
 
+  /// Where closing the screen lands when it is the only page on the stack
+  /// (opened by a deep link / notification / `go`): an edit returns to its
+  /// lead, an add to the list.
+  String get _exitRoute => _editingId.isEmpty
+      ? Routes.leads
+      : '${Routes.leadDetail}?id=$_editingId';
+
+  void _close() => context.popOrGo(_exitRoute);
+
   /// System back / swipe, as the webapp's Modal on an accidental dismissal:
   /// asks "Discard changes?" when something was typed. UAT: Cancel and the
   /// header arrow go through the same guard (they used to close at once).
   Future<void> _onSystemBack() async {
     if (_saving) return;
     if (!_dirty) {
-      context.pop();
+      _close();
       return;
     }
     final discard = await showDialog<bool>(
@@ -148,7 +158,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
         ],
       ),
     );
-    if (discard == true && mounted) context.pop();
+    if (discard == true && mounted) _close();
   }
 
   /// Copies the record into the form, once.
@@ -272,7 +282,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
 
     if (!ApiConfig.apiEnabled) {
       ref.read(toastProvider.notifier).show(done);
-      context.pop();
+      _close();
       return;
     }
 
@@ -357,7 +367,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
         context.pushReplacement('${Routes.leadDetail}?id=$createdId');
         return;
       }
-      context.pop();
+      _close();
     } on AppError catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -414,8 +424,12 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
 
   void _openFromNotice(String route) {
     // Leaving a saved (warned) create, or abandoning a blocked one.
-    context.pop();
-    context.push(route);
+    if (context.canPop()) {
+      context.pop();
+      context.push(route);
+    } else {
+      context.go(route);
+    }
   }
 
   /// `updated_at` of the record the edit form was filled from.
@@ -578,7 +592,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
                             icon: PhosphorIconsBold.check,
                             height: 48,
                             // Already saved — nothing to discard.
-                            onTap: () => context.pop(),
+                            onTap: _close,
                           ),
                         ),
                       ]

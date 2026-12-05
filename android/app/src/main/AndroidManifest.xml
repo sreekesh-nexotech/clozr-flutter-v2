@@ -36,10 +36,21 @@
          READ_EXTERNAL_STORAGE here: Google Play rejects them unless broad
          photo access is the app's core purpose. -->
 
+    <!-- Backup is off, and the extraction rules exclude everything from both
+         cloud backup and device-to-device transfer (allowBackup alone does
+         not cover D2D on Android 12+). Two reasons:
+         * flutter_secure_storage's encrypted prefs are useless without the
+           Keystore key, which is never backed up — a restored copy fails
+           every read with BAD_DECRYPT (Sentry UAT-12 / UAT-1A).
+         * the Hive cache holds tenant CRM data, which must not land in an
+           employee's personal Google Drive (SECURITY_AUDIT_REPORT FSA-002). -->
     <application
         android:label="Clozr"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"

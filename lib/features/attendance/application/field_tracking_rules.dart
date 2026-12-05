@@ -180,6 +180,22 @@ class SessionRow {
   Duration length(DateTime now) => (end ?? now).difference(start);
 }
 
+/// The status card's "Checked out at 6:05 PM · near Kakkanad" line for the
+/// day's [last] session.
+///
+/// [last] can still be open here: the tracking status (no open session) and
+/// the day's timeline come from two endpoints that refresh separately, so for
+/// a moment right after a check-out the timeline has no `check_out` yet. That
+/// used to be `last.end!` — a null-check crash on the attendance screen
+/// (UAT-2H). Without an end time the line just says "Checked out".
+String checkedOutText(SessionRow last, {bool withPlace = true}) {
+  final end = last.end;
+  if (end == null) return 'Checked out';
+  final place =
+      withPlace && last.outPlace.isNotEmpty ? ' · ${last.outPlace}' : '';
+  return 'Checked out at ${clockText(end.toLocal())}$place';
+}
+
 /// The day's sessions, oldest first, rebuilt from its timeline's check-in /
 /// check-out pairs (both carry `session_id`).
 List<SessionRow> sessionsOf(DayDetail day) {

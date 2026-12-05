@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../network/app_error.dart';
+import 'http_failure_reporting.dart';
 
 /// Compile-time crash-reporting configuration, in the same `--dart-define`
 /// style `ApiConfig` uses for the backend.
@@ -76,7 +77,7 @@ class SentryConfig {
       ..debug = false
       // Hard off. This app is a CRM: request bodies, headers and URLs carry
       // customer records and bearer tokens, and `sendDefaultPii` is what tells
-      // sentry_dio to attach them. [_beforeSend] scrubs anything that slips
+      // sentry_dio to attach them. [beforeSend] scrubs anything that slips
       // past this as a second line of defence.
       ..sendDefaultPii = false
       // Screenshots and the widget tree render customer data on screen, so
@@ -85,8 +86,10 @@ class SentryConfig {
       ..attachViewHierarchy = false
       // 5xx responses raised by the ApiService Dio become issues; 4xx are the
       // backend answering correctly and are already surfaced to the user.
+      // [beforeSend] groups them by endpoint + status and demotes gateway
+      // errors (502/503/504) to warnings — see [groupHttpFailure].
       ..captureFailedRequests = true
-      ..beforeSend = _beforeSend;
+      ..beforeSend = beforeSend;
 
     if (release.isNotEmpty) options.release = release;
   }
@@ -101,9 +104,14 @@ class SentryConfig {
     'x-csrftoken',
   };
 
-  /// Drops noise and strips credentials before an event leaves the device.
-  static SentryEvent? _beforeSend(SentryEvent event, Hint hint) {
+  /// Drops noise, groups HTTP failures by endpoint, and strips credentials
+  /// before an event leaves the device.
+  @visibleForTesting
+  static SentryEvent? beforeSend(SentryEvent event, Hint hint) {
     if (isExpectedFailure(event.throwable)) return null;
+    if (isDuplicateOfHttpCapture(event.throwable)) return null;
+
+    event = groupHttpFailure(event);
 
     final request = event.request;
     if (request == null) return event;

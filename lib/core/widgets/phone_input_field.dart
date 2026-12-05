@@ -72,6 +72,18 @@ class _PhoneInputFieldState extends ConsumerState<PhoneInputField> {
     widget.onChanged?.call();
   }
 
+  bool _seedScheduled = false;
+
+  void _scheduleSeed(List<CountryCode> countries) {
+    if (_seedScheduled) return;
+    _seedScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _seedScheduled = false;
+      if (!mounted) return;
+      widget.controller.seedOnce(countries);
+    });
+  }
+
   Future<void> _pickCountry(List<CountryCode> countries) async {
     final picked = await showCountryCodePicker(
       context: context,
@@ -86,8 +98,13 @@ class _PhoneInputFieldState extends ConsumerState<PhoneInputField> {
     final countriesAsync = ref.watch(countryCodesProvider);
     final countries = countriesAsync.valueOrNull ?? const <CountryCode>[];
     // One-shot: only actually seeds the first time the catalog has real rows,
-    // per `PhoneController.seedOnce`'s own guard.
-    if (countries.isNotEmpty) widget.controller.seedOnce(countries);
+    // per `PhoneController.seedOnce`'s own guard. Deferred past this build:
+    // seeding writes the digits, which notifies listeners — this field's own
+    // and the parent form's `onChanged` — and a parent `setState` during
+    // build throws (UAT-1C, LeadSchemaForm on /leads/add).
+    if (countries.isNotEmpty && !widget.controller.isSeeded) {
+      _scheduleSeed(countries);
+    }
 
     final current =
         countries.where((c) => c.iso2 == widget.controller.iso2).firstOrNull;

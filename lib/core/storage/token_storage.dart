@@ -1,5 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'secure_storage_recovery.dart';
+
 /// Persists the JWT pair in the platform keychain/keystore.
 ///
 /// Tokens never touch Hive (security rule: no sensitive data in Hive) and are
@@ -22,10 +24,14 @@ class TokenStorage {
   bool _loaded = false;
 
   /// Loads tokens from disk once at startup. Safe to call repeatedly.
+  ///
+  /// A store the Keystore can no longer decrypt (backup restore, reinstall —
+  /// see [isUnreadableSecureStore]) is wiped and read as "no session", so the
+  /// app opens on the login screen instead of reporting an error each launch.
   Future<void> init() async {
     if (_loaded) return;
-    _access = await _storage.read(key: _accessKey);
-    _refresh = await _storage.read(key: _refreshKey);
+    _access = await readSecureOrReset(_storage, _accessKey, owner: 'tokens');
+    _refresh = await readSecureOrReset(_storage, _refreshKey, owner: 'tokens');
     _loaded = true;
   }
 

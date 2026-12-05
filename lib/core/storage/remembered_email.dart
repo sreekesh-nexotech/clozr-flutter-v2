@@ -1,5 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'secure_storage_recovery.dart';
+
 /// The work email to prefill on the sign-in screen, when the user asked for it.
 ///
 /// Only the email. A password is never stored — the session already survives a
@@ -22,8 +24,12 @@ class RememberedEmail {
 
   /// The remembered address, or null when the box was left unticked (or the
   /// user has since unticked it).
+  ///
+  /// An undecryptable store (see [isUnreadableSecureStore]) reads as "nothing
+  /// remembered" rather than throwing out of the login screen's initState.
   Future<String?> read() async {
-    final value = await _storage.read(key: _key);
+    final value =
+        await readSecureOrReset(_storage, _key, owner: 'remembered_email');
     final trimmed = value?.trim();
     return trimmed == null || trimmed.isEmpty ? null : trimmed;
   }
